@@ -18,6 +18,13 @@ const EXTERN = {
   branchenbuch: { name: 'Branchenbuch Rhein-Sieg Online GmbH', kurz: 'BR', mail: 'rechnung@branchenbuch-rs-online.com', art: 'unseriös, drängend' },
   werbung: { name: 'Rhein-Sieg-Anzeiger, Anzeigenabteilung', kurz: 'AZ', mail: 'anzeigen@ksta-beispiel.de', art: 'freundlich' },
   buchhaltung: { name: 'MKB Buchhaltung (Verteiler)', kurz: 'BH', mail: 'buchhaltung@mkb.de', art: 'Verteiler' },
+  sta: { name: 'Staatsanwaltschaft Bonn (Dr. Katrin Esser)', kurz: 'SB', mail: 'poststelle@sta-bonn.nrw.de', tel: '0228 7111-2417', art: 'förmlich, knapp, juristisch genau', vname: 'Frau Dr. Esser' },
+  sta_fake: { name: 'Staatsanwaltschaft Bonn – Ermittlungsgruppe Finanzen', kurz: 'SB', mail: 'ermittlung@sta-bonn-justiz.de', tel: '0157 3328 1904', art: 'drängend, förmlich wirkend' },
+  polizei: { name: 'KPB Rhein-Sieg-Kreis, KK 22 (KOK Tobias Brenner)', kurz: 'PB', mail: 'kk22.rhein-sieg@polizei.nrw.de', tel: '02241 541-3221', art: 'sachlich, freundlich, in Eile', vname: 'Herr Brenner' },
+  bbksank: { name: 'Deutsche Bundesbank – Servicezentrum Finanzsanktionen', kurz: 'BB', mail: 'finanzsanktionen@bundesbank.de', tel: '089 2889-3800', art: 'förmlich' },
+  nachlass: { name: 'Amtsgericht Siegburg – Nachlassgericht', kurz: 'AG', mail: 'nachlass@ag-siegburg.nrw.de', tel: '02241 305-412', art: 'förmlich' },
+  sparkasse: { name: 'Sparkasse KölnBonn – Zahlungsverkehr/Rückrufe', kurz: 'SK', mail: 'recall-zv@sparkasse-koelnbonn.de', tel: '0221 226-1', art: 'sachlich, routiniert' },
+  screening: { name: 'BankOS Sanktionslisten-Screening', kurz: 'SL', mail: 'screening@bankos-software.de', art: 'System' },
   alle: { name: 'MKB alle Mitarbeitenden', kurz: 'MKB', mail: 'alle@mkb.de', art: 'Verteiler' },
 };
 
@@ -45,10 +52,11 @@ function wert(S, delta, grund) {
 function toast(S, app, titel, text, ref) { S.toasts.push({ id: nid(S), z: S.zeit, app, titel, text: text.length > 160 ? text.slice(0, 157) + '…' : text, ref }); if (S.toasts.length > 40) S.toasts.shift(); }
 
 // ---------- Nachrichten
-function mail(S, { von, an = 'MIL', cc = [], betreff, text, fall, optionen, anh, ordner = 'posteingang', zeit, wichtig, still, kat }) {
+function mail(S, { von, an = 'MIL', cc = [], betreff, text, fall, optionen, anh, anhBeleg, ordner = 'posteingang', zeit, wichtig, still, kat }) {
   const p = person(S, von);
   const m = { id: nid(S), ordner, von, vonName: p.name, vonMail: p.mail, kurz: p.kurz, an, cc, betreff, text, z: zeit != null ? zeit : S.zeit, gelesen: false, fall: fall || null, optionen: optionen || null, anh: anh || [], wichtig: !!wichtig, verlauf: [] };
   if (kat) m.kat = [].concat(kat);
+  if (anhBeleg) m.anhBeleg = anhBeleg;
   S.mails.push(m);
   if (m.fall) akteEintrag(S, m.fall, { art: 'eingang', von, titel: betreff, text, mail: m.id });
   if (!still && m.z <= S.zeit + 1) toast(S, 'outlook', p.name, `${betreff}\n${text.replace(/<[^>]+>/g, ' ').slice(0, 120)}`, { mail: m.id });

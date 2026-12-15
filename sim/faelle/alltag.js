@@ -8,24 +8,6 @@ const { opt } = require('../faelle.js');
 
 const kunde = (S, r, f = p => true) => { const l = S.buerger.filter(p => p.kunde && p.typ === 'privat' && B.giroVon(S, p.id) && f(p)); return l.length ? r.pick(l) : null; };
 
-// Pfändungs- und Überweisungsbeschluss: Guthaben einfrieren, Drittschuldnererklärung binnen zwei Wochen
-const pfaendung = {
-  typ: 'pfaendung', kat: 'recht', pool: { gewicht: 0.8, abstand: 12, wenn: S => S.buerger.filter(p => p.kunde).length >= 5 },
-  start(S, h) {
-    const r = h.r; const p = kunde(S, r); if (!p) return null; const k = B.giroVon(S, p.id);
-    const forderung = r.int(900, 6500); const az = `${r.int(10, 99)} M ${r.int(1000, 9999)}/26`;
-    const f = C.neuerFall(S, 'pfaendung', `Pfändung: ${p.v} ${p.n} (AG Siegburg ${az})`, { p: p.id, k: k.id, forderung, az, frist: K.inDiensttagen(S.zeit, 10) }, 'recht'); h = h.mit(f);
-    h.mail('x:ag', `Pfändungs- und Überweisungsbeschluss ${az} – Drittschuldnerin MKB`, `In der Zwangsvollstreckungssache\nEOS Investment GmbH ./. ${p.v} ${p.n}, ${p.strasse}, ${p.plz} ${p.ort}, geb. ${p.geb}\n\nwird die angebliche Forderung des Schuldners gegen die Milovanovic Kreditbank AG (Drittschuldnerin) aus Kontoverbindungen in Höhe von ${forderung.toLocaleString('de-DE')} € nebst Zinsen und Kosten gepfändet und der Gläubigerin zur Einziehung überwiesen.\n\nDie Drittschuldnerin hat binnen zwei Wochen nach Zustellung zu erklären (§ 840 ZPO), ob und inwieweit sie die Forderung als begründet anerkennt und Zahlung zu leisten bereit ist.\n\nAmtsgericht Siegburg – Vollstreckungsgericht`, null, { kat: 'Recht', anh: ['PfÜB.pdf'] });
-    h.auftrag('x:ag', { gruppen: [[az.toLowerCase(), az.split(' ')[2]], ['drittschuldner', '840', 'erklärung', 'erklären'], [String(k.nr), 'konto', 'guthaben', 'girokonto']], notiz: 'Drittschuldnererklärung abgegeben', dann: 'ok', verzug: [5, 30] });
-    h.um(f.daten.frist + 10 * 60, 'frist');
-    return f;
-  },
-  schritte: {
-    ok(S, f, h) { const k = B.konto(S, f.daten.k); if (k) k.pfaendung = true; h.wert({ aufsicht: 0.5 }, 'Drittschuldnererklärung'); h.erledigt('Erklärung abgegeben'); },
-    frist(S, f, h) { if (f.status !== 'offen') return; h.wert({ aufsicht: -1.5, ruf: -1 }, 'Drittschuldnererklärung versäumt'); h.mail('x:anwalt', `Drittschuldnerklage angedroht – ${f.daten.az}`, `Sehr geehrte Damen und Herren,\n\ntrotz Zustellung des PfÜB haben Sie die Drittschuldnererklärung nicht abgegeben. Wir behalten uns Schadensersatz nach § 840 Abs. 2 ZPO und Klage vor.\n\nRA Dr. Vossberg für EOS Investment GmbH`, null, { kat: 'Recht' }); h.eskaliert('Frist versäumt'); },
-  },
-};
-
 // Kontenabruf/Auskunftsersuchen Finanzamt (§ 93 AO)
 const finanzamt = {
   typ: 'finanzamt', kat: 'recht', pool: { gewicht: 0.6, abstand: 15, wenn: S => S.buerger.filter(p => p.kunde).length >= 8 },
@@ -95,4 +77,4 @@ const konkurrenz = {
   },
 };
 
-module.exports = [pfaendung, finanzamt, phishing, werbung, konkurrenz];
+module.exports = [finanzamt, phishing, werbung, konkurrenz]; // Pfändung: siehe faelle/behoerden.js

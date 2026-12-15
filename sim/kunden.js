@@ -63,6 +63,7 @@ function kasse(S, { art, konto, betrag }) {
   const p = C.buerger(S, k.kunde); const v = aktBesuch(S, k.kunde);
   if (art === 'aus') {
     if (B.B(S).kasse < betrag) return fehler(`Nicht genug Bargeld im Tresor (${B.B(S).kasse.toLocaleString('de-DE')} €). Bei Prosegur Bargeld bestellen.`);
+    if (k.sperren && k.sperren.length) { const BH = require('./behoerden.js'); if (BH.verfuegbar(k) < betrag) return fehler(`Konto gesperrt (${BH.sperrText(k)}). Verfügbar: ${BH.eur(BH.verfuegbar(k))}.`); }
     if (k.saldo + (k.dispo || 0) < betrag) return fehler('Keine Deckung auf dem Konto.');
     if (!v) return fehler('Bargeld gibt es nur an Kunden, die vor dir stehen.');
     B.umsatz(S, k, -betrag, 'Barauszahlung Filiale Siegburg', 'bar');
@@ -100,7 +101,7 @@ function service(S, { art, konto, wert }) {
   if (art === 'dispo') { const x = Math.round(+wert); if (!(x >= 0 && x <= 20000)) return fehler('Dispo 0 bis 20.000 €.'); k.dispo = x; if (v && v.sub === 'dispo') v.erledigt = true; return { ok: true }; }
   if (art === 'gebuehr_erstatten') { const x = Math.round(+String(wert).replace(',', '.') * 100) / 100; if (!(x > 0 && x < 200)) return fehler('Betrag?'); B.umsatz(S, k, x, 'Erstattung Entgelt (Kulanz)', 'intern'); B.guv(S, 'provision', -x); if (v && v.sub === 'beschwerde') { v.erledigt = true; v.dialog.push({ von: v.bid, text: 'Na also. Danke.' }); } return { ok: true }; }
   if (art === 'adresse') { const [str, plzOrt] = String(wert || '').split('|'); if (!str) return fehler('Neue Adresse eingeben.'); p.stamm.strasse = str.trim(); if (plzOrt) { const m = /^(\d{5})\s+(.+)$/.exec(plzOrt.trim()); if (m) { p.stamm.plz = m[1]; p.stamm.ort = m[2]; } } if (v && v.sub === 'adresse') { const soll = (v.fakten.anliegen.text.match(/Adresse ist (.+?) in/) || [])[1]; if (soll && norm(str) === norm(soll)) { v.erledigt = true; p.strasse = soll; } else if (soll) p.adresseFalsch = true; } return { ok: true }; }
-  if (art === 'kuendigen') { if (k.saldo < -0.01) return fehler('Konto ist im Minus.'); if (k.saldo > 0) B.umsatz(S, k, -k.saldo, 'Auflösung, Auszahlung an Referenzkonto', 'extern'); k.status = 'aufgeloest'; return { ok: true }; }
+  if (art === 'kuendigen') { if (k.saldo < -0.01) return fehler('Konto ist im Minus.'); if (k.sperren && k.sperren.length) return fehler('Auf dem Konto liegt eine Sperre. Erst klären und aufheben.'); if (p.verstorben && k.saldo > 0.01) return fehler('Der Kunde ist verstorben: Guthaben erst an die Erben überweisen (laut Erbschein), dann auflösen.'); if (k.saldo > 0) B.umsatz(S, k, -k.saldo, 'Auflösung, Auszahlung an Referenzkonto', 'extern'); k.status = 'aufgeloest'; return { ok: true }; }
   return fehler('Unbekannt');
 }
 
@@ -108,6 +109,13 @@ function service(S, { art, konto, wert }) {
 function gwg(S, { id, entscheidung, text = '' }) {
   const g = (S.gwg || []).find(x => x.id === +id); if (!g) return fehler('Fall nicht gefunden.'); if (g.status !== 'offen') return fehler('Fall ist schon bearbeitet.');
   const p = C.buerger(S, g.kunde);
+  if (g.sanktion) {
+    // Sanktionslisten-Treffer: Namensgleichheit dokumentieren oder der Bundesbank melden (die Bewertung macht der Fall)
+    if (entscheidung === 'dokumentiert') { text = String(text).trim(); if (text.length < 15) return fehler('Bitte begründen, warum es nicht die gelistete Person ist (z. B. Geburtsdatum, Geburtsort).'); g.status = 'dokumentiert'; g.text = text; }
+    else if (entscheidung === 'gemeldet') { g.status = 'gemeldet'; C.mail(S, { von: 'x:bbksank', betreff: `Eingangsbestätigung: Meldung eingefrorener Gelder (${p.v} ${p.n})`, text: `Sehr geehrte Damen und Herren,\n\nIhre Meldung nach Art. 8 der einschlägigen EU-Verordnung zu ${p.v} ${p.n} ist eingegangen. Wir prüfen den Sachverhalt und melden uns gegebenenfalls.\n\n${require('./behoerden.js').SIG.bbksank()}`, kat: 'GwG' }); }
+    else return fehler('Unbekannte Entscheidung.');
+    C.log(S, `Sanktionstreffer ${p.v} ${p.n}: ${g.status}`); return { ok: true };
+  }
   if (entscheidung === 'dokumentiert') {
     text = String(text).trim(); if (text.length < 15) return fehler('Bitte die Herkunft konkret beschreiben (Nachweis, Beleg, Plausibilität).');
     g.status = 'dokumentiert'; g.text = text;
@@ -117,6 +125,8 @@ function gwg(S, { id, entscheidung, text = '' }) {
     g.status = 'gemeldet';
     C.mail(S, { von: 'x:fiu', betreff: `goAML: Eingangsbestätigung Verdachtsmeldung (Az. FIU-${String(g.id).padStart(6, '0')})`, text: `Sehr geehrte Damen und Herren,\n\nIhre Verdachtsmeldung nach § 43 GwG zu ${p.v} ${p.n} ist bei der Zentralstelle für Finanztransaktionsuntersuchungen eingegangen.\n\nBitte beachten Sie das Verbot der Informationsweitergabe (§ 47 GwG): Der Kunde darf von der Meldung nichts erfahren. Die Transaktion darf frühestens nach Ablauf des dritten Werktages ausgeführt werden, sofern keine Untersagung erfolgt.\n\nGeneralzolldirektion – FIU\nKöln`, kat: 'Aufsicht' });
     C.spaeter(S, C.R(S).int(60 * 24 * 6, 60 * 24 * 20), 'kunde', { art: 'gwgFolge', gwg: g.id, folge: g.verdacht ? 'treffer' : 'leer' });
+    // Liegt ein Zahlungsauftrag des Kunden vor, wird er jetzt angehalten (Fristfall § 46 GwG)
+    if (g.verdacht && C.R(S).chance(0.55) && B.giroVon(S, g.kunde) && B.giroVon(S, g.kunde).saldo > 2000 && !(S.faelle || []).some(f => f.typ === 'fristfall' && f.status === 'offen')) require('./faelle.js').starte(S, 'fristfall', { gwg: g.id });
   } else return fehler('Unbekannte Entscheidung.');
   C.log(S, `GwG-Fall ${p.v} ${p.n}: ${g.status}`); return { ok: true };
 }

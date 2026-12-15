@@ -620,7 +620,7 @@ export default class Outlook extends App {
     this.modus = v === 'kalender' ? 'kalender' : v === 'kontakte' ? 'kontakte' : null; this.comp = null; this.rtab = 'start';
     if (this.modus === 'kalender') await this.ladeKalender(); else { if (this.modus === 'kontakte') await this.ladePersonen(); this.render(); }
   }
-  a_anhang(v) { const [mid, k] = String(v).split(':').map(Number); const m = this.daten.find(x => x.id === mid); if (!m) return; if (m.xlAnh) return this.shell.oeffne('excel', { anhang: { m: m.id, i: k } }); this.shell.hinweis(`Der Anhang „${m.anh[k]}“ liegt in der E-Akte (nur über das Behördennetz).`); }
+  a_anhang(v) { const [mid, k] = String(v).split(':').map(Number); const m = this.daten.find(x => x.id === mid); if (!m) return; if (m.xlAnh) return this.shell.oeffne('excel', { anhang: { m: m.id, i: k } }); if (m.anhBeleg && m.anhBeleg[k]) return this.shell.oeffne('acrobat', { beleg: m.anhBeleg[k] }); this.shell.hinweis(`Der Anhang „${m.anh[k]}“ lässt sich nicht öffnen.`); }
   a_todo() { }
   a_vorgang() { }
   // ---------- Kalender wie im neuen Outlook: Ansichten, Mini-Kalender, eigene und freigegebene Kalender, geteilte Ansicht

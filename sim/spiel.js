@@ -41,7 +41,7 @@ function kalendertag(S, heute) {
     require('./ausbau.js').monat(S);
   }
   B.jedenTag(S, heute); M.jedenTag(S, heute); F.tag(S, heute);
-  require('./personal.js').tag(S, heute); require('./ausbau.js').tag(S, heute);
+  require('./personal.js').tag(S, heute); require('./behoerden.js').pruefen(S); require('./ausbau.js').tag(S, heute);
   if (K.wochentag(heute) === 1 && S.stat) { for (const k in S.stat.neu7) S.stat.neu7[k] = Math.round(S.stat.neu7[k] * 0.5); }
 }
 function schritt(S) {

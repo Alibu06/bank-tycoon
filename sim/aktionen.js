@@ -111,6 +111,10 @@ const AKTIONEN = {
   konto_eroeffnen(S, d) { return KU.kontoEroeffnen(S, d); },
   kasse(S, d) { return KU.kasse(S, d); },
   gwg(S, d) { return KU.gwg(S, d); },
+  sperre_setzen(S, d) { return require('./behoerden.js').sperreSetzen(S, d); },
+  sperre_aufheben(S, d) { return require('./behoerden.js').sperreAufheben(S, d); },
+  pkonto(S, d) { return require('./behoerden.js').pkonto(S, d); },
+  ueberweisung(S, d) { return require('./behoerden.js').ueberweisung(S, d); },
   bargeld(S, d) { return KU.bargeldBestellen(S, d); },
   service(S, d) { return KU.service(S, d); },
   produkt(S, { id, zins, gebuehr, dispo }) {

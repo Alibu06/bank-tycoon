@@ -67,7 +67,21 @@ function zeugnis(b) {
   <p>${esc(i.name)} war in unserem Haus als ${esc(i.taetigkeit)} beschäftigt. Zu den Aufgaben gehörten die Beratung und Betreuung von Kundinnen und Kunden, die Bearbeitung von Anträgen sowie die Mitarbeit in internen Projekten.</p><p>${esc(i.text)}</p>
   <p style="margin-top:40px">Siegburg, ${esc(b.datum || '')}</p><p style="margin-top:30px;font-family:'Segoe Script',cursive;font-size:18px">i. A. Bergmann</p><p style="color:#555">Personalabteilung</p></div>`;
 }
-const RENDER = { lebenslauf, zeugnis, ausweis, gehalt, kontoauszug: auszug, expose, bwa, jahresabschluss: bwa, rechnung, bareinzahlung: bar };
+// Amtliche Schreiben: Beschlüsse, Urkunden, Erbschein (mit oder ohne Dienstsiegel)
+function amtlich(b) {
+  const i = b.inhalt;
+  const siegel = i.siegel ? `<div style="position:absolute;right:70px;bottom:96px;width:92px;height:92px;border:2px solid #4a5a8c;border-radius:50%;color:#4a5a8c;font-size:8.5px;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(-12deg);opacity:.75;line-height:1.2">${esc(i.siegel)}<br>★</div>` : '';
+  return `<div class="ac-seite" style="position:relative;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.45">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #999;padding-bottom:8px"><div>${i.wappen ? '<div style="font-size:11px;color:#333">' + esc(i.wappen) + '</div>' : ''}<b style="font-size:15px">${esc(i.behoerde)}</b><div style="color:#444">${esc(i.adresse || '')}</div></div><div style="text-align:right;color:#444;font-size:11.5px">${(i.kopfRechts || []).map(esc).join('<br>')}</div></div>
+  ${i.an ? `<div style="margin:18px 0 0;font-size:11.5px;color:#333;white-space:pre-line">${esc(i.an)}</div>` : ''}
+  <h2 style="font-size:16px;margin:22px 0 4px;letter-spacing:.3px">${esc(i.titel)}</h2>${i.untertitel ? `<div style="color:#333;margin-bottom:12px">${esc(i.untertitel)}</div>` : ''}
+  ${(i.absaetze || []).map(a => a.startsWith('# ') ? `<div style="font-weight:700;margin:12px 0 4px">${esc(a.slice(2))}</div>` : a.startsWith('| ') ? `<div style="margin:2px 0 2px 18px">${esc(a.slice(2))}</div>` : `<p style="margin:0 0 9px;text-align:justify">${esc(a)}</p>`).join('')}
+  <div style="margin-top:26px;white-space:pre-line">${esc(i.ort || '')}</div>
+  <div style="margin-top:28px;white-space:pre-line">${i.unterschrift ? `<span style="font-family:'Segoe Script','Brush Script MT',cursive;font-size:19px;color:#1d3c8a">${esc(i.unterschrift)}</span><br>` : ''}${esc(i.zeichnung || '')}</div>
+  ${siegel}
+  ${i.fuss ? `<div style="position:absolute;bottom:28px;left:52px;right:52px;color:#666;font-size:10px;border-top:1px solid #ccc;padding-top:6px">${esc(i.fuss)}</div>` : ''}</div>`;
+}
+const RENDER = { amtlich, lebenslauf, zeugnis, ausweis, gehalt, kontoauszug: auszug, expose, bwa, jahresabschluss: bwa, rechnung, bareinzahlung: bar };
 
 export default class Acrobat extends App {
   constructor(shell, opt) { super(shell); this.el.classList.add('ac-app'); this.docs = []; this.aktiv = null; this.eig = false; this.start = opt; }

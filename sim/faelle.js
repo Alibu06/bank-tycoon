@@ -32,7 +32,7 @@ function H(S, f, typ) {
 }
 
 let MODULE = null;
-const mods = () => MODULE || (MODULE = [...require('./faelle/start.js'), ...require('./faelle/alltag.js'), ...require('./faelle/ausbau.js'), require('./excel.js').MODUL]);
+const mods = () => MODULE || (MODULE = [...require('./faelle/start.js'), ...require('./faelle/alltag.js'), ...require('./faelle/ausbau.js'), ...require('./faelle/behoerden.js'), require('./excel.js').MODUL]);
 const MOD = () => Object.fromEntries(mods().map(m => [m.typ, m]));
 
 function starte(S, typ, args = {}) {
@@ -79,6 +79,7 @@ function termin(S, t) {
       m.schritte[d.schritt](S, f, H(S, f, m.typ), d);
       break;
     }
+    case 'behoerde': require('./behoerden.js').termin(S, d); break;
     case 'mail': C.mail(S, d); break;
     case 'teams': C.teams(S, d); break;
     case 'anruf': C.anruf(S, d); break;

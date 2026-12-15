@@ -164,10 +164,12 @@ function monatsabschluss(S, stichtag) {
 function kundenMonat(S, k, r) {
   // Gehalt rein, Ausgaben raus: das Konto lebt (Überweisungen über die Bundesbank)
   const p = C.buerger(S, k.kunde); if (!p) return;
-  if (p.typ === 'firma') { const u = Math.round(p.umsatz / 12 * (0.8 + r() * 0.4)); umsatz(S, k, u, 'Zahlungseingänge Kunden (Sammel)', 'extern'); umsatz(S, k, -Math.round(u * (0.97 + r() * 0.05)), 'Lieferanten, Löhne, Steuern (Sammel)', 'extern'); return; }
-  if (p.gehaltHier !== false) umsatz(S, k, p.netto, p.brutto ? `Lohn/Gehalt ${K.MON[(K.monat(S.zeit) + 10) % 12]} ${p.ag}` : 'Rente DRV Bund', 'extern');
-  const aus = Math.round((p.miete + p.lebenshaltung + p.schulden) * (0.9 + r() * 0.2));
-  umsatz(S, k, -aus, 'Miete, Lastschriften, Kartenzahlungen (Sammel)', 'extern');
+  // Gesperrte Konten: Lastschriften gehen zurück, soweit die Sperre greift
+  const raus = (soll, text) => { const BH = require('./behoerden.js'); if (!(k.sperren && k.sperren.length)) return umsatz(S, k, -soll, text, 'extern'); const x = Math.min(soll, BH.verfuegbar(k)); if (x > 0) umsatz(S, k, -Math.round(x * 100) / 100, text, 'extern'); if (x < soll - 1) C.log(S, `Konto ${k.nr}: Lastschriften über ${Math.round(soll - x)} € zurückgegeben (Sperre)`); };
+  if (p.typ === 'firma') { const u = Math.round(p.umsatz / 12 * (0.8 + r() * 0.4)); umsatz(S, k, u, 'Zahlungseingänge Kunden (Sammel)', 'extern'); raus(Math.round(u * (0.97 + r() * 0.05)), 'Lieferanten, Löhne, Steuern (Sammel)'); return; }
+  if (p.gehaltHier !== false && !p.verstorben) umsatz(S, k, p.netto, p.brutto ? `Lohn/Gehalt ${K.MON[(K.monat(S.zeit) + 10) % 12]} ${p.ag}` : 'Rente DRV Bund', 'extern');
+  const aus = Math.round((p.verstorben ? p.miete + 60 : p.miete + p.lebenshaltung + p.schulden) * (0.9 + r() * 0.2));
+  raus(aus, p.verstorben ? 'Miete, Daueraufträge, Lastschriften' : 'Miete, Lastschriften, Kartenzahlungen (Sammel)');
   // Sparneigung: Überschuss bleibt teilweise stehen
 }
 function rateEinziehen(S, kr, r) {
