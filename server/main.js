@@ -190,7 +190,11 @@ const POST = {
     const r = A.aktion(S, typ, daten);
     if (typ === 'teams_senden' && !daten.chat && r.chat) daten.chat = r.chat;
     if (frei && !r.fehler) nachFreitext(typ, daten, vorher);
-    if (typ === 'filiale_fragen' && r.ki) nachFiliale({ id: r.besuch || FI.F(S).aktuell, eintrag: r.eintrag });
+    if (typ === 'filiale_fragen' && r.ki) {
+      // Läuft Ollama, zeigt der Beratungsplatz „schreibt …“, bis die Antwort fertig ist – kein Wechsel von Vorlage zu KI-Text
+      const vb = FI.besuch(S, r.besuch || FI.F(S).aktuell); const e = vb && vb.dialog[r.eintrag]; if (e && ki.status && ki.status.ok) e.wartet = Date.now();
+      nachFiliale({ id: r.besuch || FI.F(S).aktuell, eintrag: r.eintrag }).finally(() => { if (e) delete e.wartet; });
+    }
     if (typ === 'feierabend' && !r.fehler) { try { speichern(); } catch { } }
     return r;
   },

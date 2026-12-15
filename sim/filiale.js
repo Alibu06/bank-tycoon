@@ -400,7 +400,7 @@ function fragen(S, { frage, text }) {
   if (text && !keysMitFakt.length) { const g = kurzantwort(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
-  const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : 'Wie meinen Sie das?', keys, ki: !ant.length };
+  const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : /\?\s*$/.test(text || '') ? 'Wie meinen Sie das?' : C.R(S).pick(['Alles klar.', 'Gut, danke.', 'In Ordnung.']), keys, ki: !ant.length };
   v.dialog.push(e);
   return { ok: true, eintrag: v.dialog.length - 1, ki: !!text };
 }

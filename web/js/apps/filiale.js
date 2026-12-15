@@ -51,7 +51,7 @@ export default class Filiale extends App {
     const fk = Object.entries(a.fakten).map(([k, t]) => `<div><b>${KURZ[k] || k}</b>${esc(t)}</div>`).join('') || '<div class="bo-mu">Noch nichts erfahren.</div>';
     const belegListe = Object.entries(d.belege).filter(([k]) => k !== 'bareinzahlung');
     this.zeichne(`<div class="bp"><div class="bp-szene"><div class="bp-bild">${szene(a)}</div>
-      <div class="bp-dlg" data-s="dlg" data-unten>${a.dialog.map(m => `<div class="bp-m ${m.von === 'MIL' ? 'ich' : ''}"><b>${esc(m.von === 'MIL' ? 'Ich' : a.person)}</b>${esc(m.text)}</div>`).join('')}</div>
+      <div class="bp-dlg" data-s="dlg" data-unten>${a.dialog.map(m => `<div class="bp-m ${m.von === 'MIL' ? 'ich' : ''}"><b>${esc(m.von === 'MIL' ? 'Ich' : a.person)}</b>${m.wartet && Date.now() - m.wartet < 60000 ? '<span class="bp-tippt"><i></i><i></i><i></i></span>' : esc(m.text)}</div>`).join('')}</div>
       <div class="bp-chips">${Object.entries(d.fragen).map(([k, t]) => `<span class="${gefragt.has(k) ? 'da' : ''}" data-a="frage" data-v="${k}" title="${esc(t)}">${KURZ[k]}</span>`).join('')}</div>
       <div class="bp-ein"><input data-k="frei" placeholder="Eigene Frage oder Antwort … (Enter)"><button class="bo-btn" data-a="sagen">Sagen</button></div></div>
       <div class="bp-rechts"><h4>${esc(a.person)} <span class="bo-tag b" style="margin-left:6px">${a.typBekannt ? TYP[a.typ] || '' : 'Anliegen?'}</span></h4>
@@ -65,7 +65,7 @@ export default class Filiale extends App {
   }
   async a_ansprechen(v) { await this.aktion('filiale_ansprechen', { id: +v }); this.aktualisieren(); }
   async a_frage(k) { await this.aktion('filiale_fragen', { frage: k }); this.aktualisieren(); }
-  async a_sagen() { const i = $('[data-k="frei"]', this.el); const t = i.value.trim(); if (!t) return; i.value = ''; const r = await this.aktion('filiale_fragen', { text: t }); if (r && r.ende && r.abschied) this.shell.hinweis(r.abschied); this.aktualisieren(); setTimeout(() => this.aktualisieren(), 2500); setTimeout(() => this.aktualisieren(), 6000); }
+  async a_sagen() { const i = $('[data-k="frei"]', this.el); const t = i.value.trim(); if (!t) return; i.value = ''; const r = await this.aktion('filiale_fragen', { text: t }); if (r && r.ende && r.abschied) this.shell.hinweis(r.abschied); this.aktualisieren(); for (const ms of [800, 1600, 2500, 4000, 6000, 9000, 13000, 18000, 25000, 35000, 50000, 61000]) setTimeout(() => this.aktualisieren(), ms); }
   async a_unterlagen() { const l = Object.keys(this.d.belege).filter(k => { const c = $(`[data-k="u_${k}"]`, this.el); return c && c.checked; }); if (!l.length) return this.shell.hinweis('Bitte mindestens eine Unterlage ankreuzen.'); await this.aktion('filiale_unterlagen', { liste: l }); this.aktualisieren(); }
   async a_ende() { const r = await this.aktion('filiale_ende', {}); this.aktualisieren(); }
   a_bankos() { this.shell.oeffne('bankos', { bereich: 'kunden', besuch: true }); }

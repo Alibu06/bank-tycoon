@@ -187,3 +187,5 @@
 .ob-karte .chip{width:40px;height:30px;border-radius:6px;background:linear-gradient(135deg,#e6c66a,#b48b2c);margin-top:18px}
 .ob-karte .nr{font:600 16px/1 "Consolas",monospace;letter-spacing:2px;margin-top:16px}.ob-karte .nm{margin-top:auto;font-size:12.5px;letter-spacing:1px;text-transform:uppercase;display:flex;justify-content:space-between}
 .ob-karte .ab{font-size:11px;margin-top:8px;opacity:.85;letter-spacing:.5px}.ob-karte .lg{position:absolute;right:16px;top:14px;font-weight:800;font-size:15px;letter-spacing:.5px}.ob-karte .vs{position:absolute;right:16px;bottom:12px;font:italic 900 26px/1 Arial,sans-serif;letter-spacing:-1px}
+
+.bp-tippt{display:inline-flex;gap:4px;padding:4px 2px}.bp-tippt i{width:7px;height:7px;border-radius:50%;background:#8a94a6;animation:bptp 1.2s infinite ease-in-out}.bp-tippt i:nth-child(2){animation-delay:.15s}.bp-tippt i:nth-child(3){animation-delay:.3s}@keyframes bptp{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
