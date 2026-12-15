@@ -24,7 +24,7 @@ function cockpit(S) {
   for (const m of AU.A(S).meldungen.filter(m => ['offen', 'rueckfrage'].includes(m.status))) aufgaben.push({ art: 'meldung', id: m.id, text: `${AU.NAME[m.art]} zum ${K.datum(K.zeitVon(m.stichtag))}${m.status === 'rueckfrage' ? ' – Rückfrage!' : ''}`, frist: K.datum(m.faellig), dringend: m.faellig - S.zeit < 2 * K.TAG || m.status === 'rueckfrage' });
   for (const f of S.faelle.filter(f => f.typ === 'erlaubnis' && f.status === 'offen')) aufgaben.push({ art: 'mvp', id: f.id, text: 'BaFin: Kapitalplanung im MVP-Portal nachreichen (Erlaubnisverfahren)', frist: '30.01.2026', dringend: false });
   for (const g of (S.gwg || []).filter(g => g.status === 'offen')) aufgaben.push({ art: 'gwg', id: g.id, text: `GwG: ${g.art} ${kname(S, g.kunde)} (${g.betrag.toLocaleString('de-DE')} €) – Herkunft dokumentieren`, dringend: true });
-  const ziele = require('../sim/ausbau.js').ziele ? require('../sim/ausbau.js').ziele(S) : null;
+  const zz = require('../sim/ausbau.js').ziele(S); const ziele = zz.naechste ? { titel: `für Phase ${zz.phase + 1}: ${zz.naechste}`, liste: zz.ziele } : null;
   return { kz, leitzins: S.markt.leitzins, kapital: S.markt.kapital, zuege: S.markt.zuege.slice(-6).reverse().map(z => ({ ...z, datum: K.datum(z.z) })), aufgaben, monate: b.monate.slice(-12).map(m => ({ iso: m.iso, ergebnis: m.kz.ergebnis, aktiva: m.kz.aktiva, quote: m.kz.quote, guv: m.guv })), guvLfd: b.guv, guvJahr: b.guvJahr, werte: S.werte, phase: S.phase, ziele, ruf: S.markt.ruf };
 }
 function kunden(S, q = '') {
@@ -48,7 +48,7 @@ function meldewesen(S) { const b = B.B(S); const kz = B.kennzahlen(S); return { 
 function produkte(S) { return { produkte: Object.entries(S.produkte).map(([id, p]) => ({ id, ...p, bester: ['giro'].includes(id) ? Math.min(...Object.values(S.markt.konk).map(k => k.gebuehr)) : M.bester(S, id), vorsprung: Math.round(M.vorsprung(S, id) * 100) / 100 })), konkurrenz: D.KONKURRENZ.map(k => ({ id: k.id, name: k.name, werte: Object.fromEntries(['tagesgeld', 'festgeld12', 'festgeld36', 'raten', 'baufi', 'firma', 'kontokorrent'].map(p => [p, M.konkurrenzZins(S, k.id, p)])), gebuehr: S.markt.konk[k.id].gebuehr })) }; }
 
 function bankos(S, q = {}) {
-  const out = { heute: K.datum(S.zeit), uhr: K.uhr(S.zeit), bereich: q.bereich || 'start', besuch: null, phase: S.phase };
+  const out = { heute: K.datum(S.zeit), uhr: K.uhr(S.zeit), bereich: q.bereich || 'start', besuch: null, phase: S.phase, vierAugen: !!(S.team && S.team.vierAugen) };
   const f = FI.F(S); if (f.aktuell) { const v = FI.besuch(S, f.aktuell); const p = C.buerger(S, v.bid); out.besuch = { id: v.id, bid: v.bid, name: (v.fragen.includes('person') || p.kunde) ? (p.typ === 'firma' ? p.firma : `${p.v} ${p.n}`) : 'Kunde am Beratungsplatz', stamm: !!p.stamm, typ: v.typ, firma: p.typ === 'firma' }; }
   switch (out.bereich) {
     case 'start': out.cockpit = cockpit(S); break;

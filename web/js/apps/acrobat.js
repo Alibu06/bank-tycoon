@@ -54,7 +54,20 @@ function rechnung(b) {
   <p style="margin-top:22px">${nl(i.text || '')}</p><p>Zahlbar bis ${esc(i.faelligText)} ohne Abzug.</p></div>`;
 }
 function bar(b) { return `<div class="ac-seite scan"><b>Einzahlungsbeleg (Kasse)</b><p>Betrag: <b>${eur(b.inhalt.betrag, 0)}</b></p><p>Stückelung: ${esc(b.inhalt.stueckelung)}</p><p style="color:#666">Herkunft der Mittel: ________________________</p></div>`; }
-const RENDER = { ausweis, gehalt, kontoauszug: auszug, expose, bwa, jahresabschluss: bwa, rechnung, bareinzahlung: bar };
+function lebenslauf(b) {
+  const i = b.inhalt;
+  return `<div class="ac-seite"><div style="display:flex;gap:22px"><div style="width:110px;height:140px;background:linear-gradient(#d9dee4,#b8c1cb);border-radius:4px;flex:none"></div><div><div style="font-size:22px;font-weight:700">${esc(i.name)}</div><div style="color:#555;margin-top:4px">geboren am ${esc(i.geb)}<br>${esc(i.adresse)}</div></div></div>
+  <h3 style="margin:26px 0 8px;border-bottom:2px solid #333">Beruflicher Werdegang</h3><table>${i.stationen.map(([z, t]) => `<tr><td style="width:110px;vertical-align:top"><b>${esc(z)}</b></td><td>${esc(t)}</td></tr>`).join('')}</table>
+  ${i.weiterbildung ? `<h3 style="margin:22px 0 8px;border-bottom:2px solid #333">Weiterbildung</h3><p>${esc(i.weiterbildung)}</p>` : ''}
+  <h3 style="margin:22px 0 8px;border-bottom:2px solid #333">Anschreiben</h3><p>${nl(i.anschreiben)}</p></div>`;
+}
+function zeugnis(b) {
+  const i = b.inhalt;
+  return `<div class="ac-seite scan"><div style="text-align:right;font-weight:700">${esc(i.ag)}</div><h2 style="text-align:center;margin:40px 0 24px;letter-spacing:.1em">ARBEITSZEUGNIS</h2>
+  <p>${esc(i.name)} war in unserem Haus als ${esc(i.taetigkeit)} beschäftigt. Zu den Aufgaben gehörten die Beratung und Betreuung von Kundinnen und Kunden, die Bearbeitung von Anträgen sowie die Mitarbeit in internen Projekten.</p><p>${esc(i.text)}</p>
+  <p style="margin-top:40px">Siegburg, ${esc(b.datum || '')}</p><p style="margin-top:30px;font-family:'Segoe Script',cursive;font-size:18px">i. A. Bergmann</p><p style="color:#555">Personalabteilung</p></div>`;
+}
+const RENDER = { lebenslauf, zeugnis, ausweis, gehalt, kontoauszug: auszug, expose, bwa, jahresabschluss: bwa, rechnung, bareinzahlung: bar };
 
 export default class Acrobat extends App {
   constructor(shell, opt) { super(shell); this.el.classList.add('ac-app'); this.docs = []; this.aktiv = null; this.eig = false; this.start = opt; }

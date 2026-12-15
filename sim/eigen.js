@@ -21,7 +21,7 @@ const VERTRAEGE = [
   { id: 'prosegur', name: 'Werttransport/Bargeldversorgung', partner: 'Prosegur Cash Services Germany GmbH', konditionen: '95,00 € netto je Transport + USt = 113,05 €', art: 'sach' },
   { id: 'karten', name: 'Girocard-Herstellung (Kartenservice)', partner: 'Deutscher Sparkassen Verlag (Karten)', konditionen: '7,50 € netto je Karte + USt', art: 'sach' },
 ];
-const ABSENDER = { vermieter: 'x:vermieter', rhenag: 'x:rhenag', bankos: 'x:bankos', schufa: 'x:schufa', telekom: 'x:telekom', reinigung: 'x:reinigung', prosegur: 'x:prosegur', karten: 'x:karten', branchenbuch: 'x:branchenbuch', edb: 'x:edb', ihk: 'x:ihk', werbung: 'x:werbung', makler: 'x:makler', pruefer: 'x:pruefer', it: 'x:bankos' };
+const ABSENDER = { stelle: 'x:stelle', vermieter: 'x:vermieter', rhenag: 'x:rhenag', bankos: 'x:bankos', schufa: 'x:schufa', telekom: 'x:telekom', reinigung: 'x:reinigung', prosegur: 'x:prosegur', karten: 'x:karten', branchenbuch: 'x:branchenbuch', edb: 'x:edb', ihk: 'x:ihk', werbung: 'x:werbung', makler: 'x:makler', pruefer: 'x:pruefer', it: 'x:bankos' };
 function zaehlen(S, art, n) { const e = E(S); e.monatZaehler[art] = (e.monatZaehler[art] || 0) + n; }
 
 function rechnung(S, von, { betrag, text, positionen, fehlerArt = null, soll = null, faelligTage = 14, still }) {
@@ -48,7 +48,7 @@ function monatsanfang(S) {
   rechnung(S, 'telekom', { betrag: 89.9, text: `CompanyFlex ${mon}` });
   rechnung(S, 'reinigung', { betrag: 238, text: `Unterhaltsreinigung ${mon}` });
   if (e.monatZaehler.karte) rechnung(S, 'karten', { betrag: e.monatZaehler.karte * 7.5 * 1.19, text: `Girocard-Neuausstellungen: ${e.monatZaehler.karte}`, positionen: [['Girocard', e.monatZaehler.karte, 7.5]] });
-  for (const f of filialen) rechnung(S, 'vermieter', { betrag: f.miete, text: `Miete Filiale ${f.ort} ${mon}`, still: true }).filiale = f.id;
+  // Mieten der weiteren Filialen laufen per Dauerauftrag (ausbau.js)
   if (r.chance(0.18)) rechnung(S, 'branchenbuch', { betrag: 698.11, text: 'Eintrag Gewerbeverzeichnis „Branchenbuch Rhein-Sieg Online“, Laufzeit 12 Monate (laut Auftragsformular)', fehlerArt: 'nicht_bestellt', soll: 0 });
   if (r.chance(0.08) && e.rechnungen.length > 8) { const alt = r.pick(e.rechnungen.filter(x => x.status === 'bezahlt' && S.zeit - x.datum < 40 * K.TAG)); if (alt) { const d = rechnung(S, alt.von, { betrag: alt.betrag, text: alt.text + ' (erneut gesendet)', fehlerArt: 'doppelt', soll: 0 }); d.nr = alt.nr; } }
   if (K.monat(S.zeit) === 5) rechnung(S, 'edb', { betrag: Math.max(1500, kz.einlagen * 0.0012), text: 'Jahresbeitrag Entschädigungseinrichtung deutscher Banken (Einlagensicherung)', faelligTage: 30 });
@@ -58,11 +58,12 @@ function monatsanfang(S) {
 
 function freigeben(S, { id }) {
   const x = E(S).rechnungen.find(r => r.id === +id); if (!x || x.status !== 'offen') return fehler('Rechnung ist nicht offen.');
-  if (S.team && S.team.vierAugen && !x.zweite) return fehler('Ab dem ersten Mitarbeiter gilt das Vier-Augen-Prinzip: erst prüfen lassen (Weiterleiten an die Buchhaltung).');
+  if (S.team && S.team.vierAugen && !x.zweite) return fehler(x.weiter ? 'Die Rechnung liegt noch beim Rechnungswesen zur Prüfung.' : 'Vier-Augen-Prinzip: erst an das Rechnungswesen zur Prüfung weiterleiten.');
   x.status = 'bezahlt'; x.bezahlt = S.zeit; B.zahlen(S, x.filiale ? 'sach' : (VERTRAEGE.find(v => v.id === x.von) || { art: 'sach' }).art, x.betrag + (x.mahngebuehr || 0), `${x.nr} ${x.text}`);
   if (x.fehlerArt) { x.fehlerBezahlt = true; if (x.fehlerArt !== 'falscher_betrag') C.wert(S, { aufsicht: -0.3 }, 'Falsche Rechnung bezahlt'); }
   return { ok: true };
 }
+function weiterleiten(S, { id }) { const x = E(S).rechnungen.find(r => r.id === +id); if (!x || x.status !== 'offen') return fehler('Rechnung ist nicht offen.'); if (!S.team || !S.team.rewe) return fehler('Niemand im Rechnungswesen, der prüfen könnte.'); x.weiter = S.zeit; return { ok: true }; }
 function reklamieren(S, { id, text }) {
   const x = E(S).rechnungen.find(r => r.id === +id); if (!x || x.status !== 'offen') return fehler('Rechnung ist nicht offen.');
   if (String(text || '').trim().length < 15) return fehler('Begründung für die Reklamation fehlt.');
@@ -88,4 +89,4 @@ function tagesabschluss(S) {
 }
 function ansicht(S) { const e = E(S); return { rechnungen: e.rechnungen.slice().reverse().map(x => ({ ...x, datumText: K.datum(x.datum), faelligText: K.datum(x.faellig), ueberfaellig: x.status === 'offen' && S.zeit > x.faellig })), vertraege: VERTRAEGE, konten: B.B(S).konten.filter(k => k.status === 'aktiv').length + (S.agg ? S.agg.konten || 0 : 0), zaehler: e.monatZaehler }; }
 
-module.exports = { E, VERTRAEGE, rechnung, monatsanfang, freigeben, reklamieren, termin, tagesabschluss, zaehlen, ansicht };
+module.exports = { E, VERTRAEGE, weiterleiten, rechnung, monatsanfang, freigeben, reklamieren, termin, tagesabschluss, zaehlen, ansicht };

@@ -37,6 +37,7 @@ function kredite(S) {
     ak(S, 'antrag_haushalt', { id: a.id, hh: p.typ === 'firma' ? { gewinn: p.gewinn, kapitaldienst: p.schulden * 0.12 } : { netto: p.netto, miete: p.miete, leben: p.lebenshaltung, kredite: p.schulden, wert: p.objektWert || '' } });
     const vor = KR.ratingVorschlag(S, a);
     if (p.fake || vor >= 9) { ak(S, 'antrag_votum', { id: a.id, entscheidung: 'ablehnen', begruendung: p.fake ? 'Gehaltsabrechnung gefälscht: Dokumenteigenschaften zeigen Word, Netto passt nicht zum Kontoauszug.' : 'Kapitaldienstfähigkeit nicht gegeben, Haushaltsrechnung negativ.' }); continue; }
+    if (S.phase >= 1 && a.betrag >= 50000 && !a.marktfolge) { if (S.zeit - a.z > 4 * K.TAG) ak(S, 'antrag_votum', { id: a.id, entscheidung: 'genehmigen', zins: S.produkte[a.art].zins, lz: a.lz, betrag: 49000, rating: vor, begruendung: 'Ohne Marktfolge nur bis 49.000 €, Kapitaldienst tragfähig.' }); continue; }
     ak(S, 'antrag_votum', { id: a.id, entscheidung: 'genehmigen', zins: Math.min(S.produkte[a.art].zins, (a.wunsch && a.wunsch.maxZins) || 99), lz: a.lz, betrag: a.betrag, rating: vor, begruendung: 'Kapitaldienst tragfähig laut Haushaltsrechnung, SCHUFA unauffällig, Belege plausibel.', sicherheit: a.art === 'baufi' ? 'Grundschuld erstrangig' : '' });
   }
   for (const k of B.B(S).kredite.filter(k => k.status === 'zugesagt')) if (k.art !== 'baufi' || k.grundschuld) ak(S, 'kredit_auszahlen', { kredit: k.id });

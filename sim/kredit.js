@@ -60,8 +60,9 @@ function pruefVermerk(S, { id, art, wert }) { const a = antrag(S, id); if (!a) r
 function votum(S, { id, entscheidung, zins, lz, betrag, rating, begruendung, sicherheit }) {
   const a = antrag(S, id); if (!a || a.status !== 'in_pruefung') return fehler('Antrag ist nicht in Prüfung.');
   const p = C.buerger(S, a.kunde); const txt = String(begruendung || '').trim(); if (txt.length < 20) return fehler('Begründung (Votum) fehlt oder ist zu kurz.');
-  a.votum = { entscheidung, z: S.zeit, begruendung: txt }; a.notizen.push({ z: S.zeit, text: 'Votum: ' + txt });
+  const vermerk = () => { a.votum = { entscheidung, z: S.zeit, begruendung: txt }; a.notizen.push({ z: S.zeit, text: 'Votum: ' + txt }); };
   if (entscheidung === 'ablehnen') {
+    vermerk();
     a.status = 'abgelehnt'; a.ende = S.zeit;
     const erkannt = p.fake && /f[äa]lsch|manipul|word|ilovepdf|liquidation|gelöscht|betrug|passt nicht|stimmt nicht|abweich/i.test(txt);
     a.ergebnis = p.fake ? (erkannt ? 'betrug_erkannt' : 'abgelehnt_betrug') : (W.wahrePD(S, p, 0) < 0.03 ? 'guter_kunde_abgelehnt' : 'ok_abgelehnt');
@@ -70,10 +71,13 @@ function votum(S, { id, entscheidung, zins, lz, betrag, rating, begruendung, sic
     return { ok: true };
   }
   zins = zahl(zins); lz = +lz || a.lz; betrag = zahl(betrag) || a.betrag; rating = +rating; if (entscheidung !== 'ablehnen' && !(rating >= 1 && rating <= 10)) return fehler('Bitte ein Rating wählen (1 = beste, 10 = schlechteste Bonität).');
+  if (S.phase >= 1 && betrag >= 50000 && !a.marktfolge) return fehler('Zweitvotum der Marktfolge fehlt (MaRisk: ab 50.000 € zwei Voten). Kreditsachbearbeitung einstellen oder kleineren Betrag votieren.');
   if (!(zins > 0 && zins < 20)) return fehler('Zinssatz angeben.');
   const ww = B.wasWaere(S, { art: a.art, betrag }); if (ww.quoteNachher < 0.12) return fehler(`Abgelehnt durch BankOS: Die Gesamtkapitalquote fiele auf ${(ww.quoteNachher * 100).toFixed(1).replace('.', ',')} % (Mindestanforderung 12 %). Erst Eigenkapital stärken.`);
   if (a.art !== 'kontokorrent' && ww.bundesbankNachher < B.kennzahlen(S).mindestreserve) return fehler('Nicht genug Liquidität für die Auszahlung (Mindestreserve). Refinanzierung aufnehmen oder Anleihen verkaufen.');
   const kz = B.kennzahlen(S); if (betrag > kz.ek * 0.25) return fehler(`Großkreditgrenze: Ein Kunde darf höchstens 25 % des Eigenkapitals (${eur(kz.ek * 0.25)}) bekommen.`);
+  vermerk();
+  if (a.marktfolge && a.marktfolge.votum === 'ablehnen') { a.notizen.push({ z: S.zeit, text: 'Vorstand überstimmt das ablehnende Votum der Marktfolge (Eskalation dokumentiert).' }); C.wert(S, { team: -1 }, 'Marktfolge überstimmt'); }
   a.status = 'zugesagt_angebot'; Object.assign(a.votum, { zins, lz, betrag, rating, sicherheit: sicherheit || '' });
   // Kunde entscheidet, ob er das Angebot annimmt
   const w = a.wunsch || {}; const r = C.R(S);

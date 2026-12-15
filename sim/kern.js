@@ -29,7 +29,7 @@ function person(S, key) {
   if (key.startsWith('x:')) { const x = EXTERN[key.slice(2)]; if (!x) return { key, name: key, typ: 'unbekannt', kurz: '?' }; return { key, name: x.name, mail: x.mail, tel: x.tel, art: x.art, typ: 'extern', kurz: x.kurz, vname: x.vname }; }
   if (key.startsWith('b:')) { const b = buerger(S, key.slice(2)); if (!b) return { key, name: key, typ: 'unbekannt', kurz: '?' }; return { key, name: b.typ === 'firma' ? `${b.v} ${b.n} (${b.firma})` : `${b.v} ${b.n}`, anrede: b.g === 'w' ? 'Frau' : 'Herr', nachname: b.n, vorname: b.v, mail: b.mail, tel: b.tel, art: b.art, typ: 'buerger', kurz: (b.v[0] + b.n[0]).toUpperCase(), b, firma: b.firma || null }; }
   const b = beamter(S, key);
-  if (b) return { key, name: `${b.v} ${b.n}`, anzeige: `${b.n}, ${b.v}`, anrede: b.g === 'w' ? 'Frau' : 'Herr', nachname: b.n, vorname: b.v, mail: b.mail, art: b.art, typ: 'kollege', kurz: (b.v[0] + b.n[0]).toUpperCase(), rolle: b.rolle, b };
+  if (b) return { key, name: `${b.v} ${b.n}`, anzeige: `${b.n}, ${b.v}`, anrede: b.g === 'w' ? 'Frau' : 'Herr', nachname: b.n, vorname: b.v, mail: b.mail, art: b.art, typ: 'kollege', kurz: (b.v[0] + b.n[0]).toUpperCase(), rolle: b.rolleText || b.rolle, b };
   return { key, name: key, mail: '', typ: 'unbekannt', kurz: '?' };
 }
 const anredeZeile = p => p.typ === 'buerger' || p.typ === 'kollege' ? `${p.anrede === 'Frau' ? 'Sehr geehrte Frau' : 'Sehr geehrter Herr'} ${p.nachname}` : 'Sehr geehrte Damen und Herren';

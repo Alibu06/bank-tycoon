@@ -38,8 +38,10 @@ function kalendertag(S, heute) {
     require('./aufsicht.js').nachMonatsabschluss(S, snap);
     S.monatsanfangOffen = true;
     if (S.phase >= 1) require('./personal.js').monat(S);
+    require('./ausbau.js').monat(S);
   }
   B.jedenTag(S, heute); M.jedenTag(S, heute); F.tag(S, heute);
+  require('./personal.js').tag(S, heute); require('./ausbau.js').tag(S, heute);
   if (K.wochentag(heute) === 1 && S.stat) { for (const k in S.stat.neu7) S.stat.neu7[k] = Math.round(S.stat.neu7[k] * 0.5); }
 }
 function schritt(S) {

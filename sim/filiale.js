@@ -25,11 +25,10 @@ const offen = z => { const m = K.minDesTages(z); return K.istDiensttag(z) && OEF
 // ---------- Tagesplanung: wie viele kommen heute und warum
 function tagPlanen(S, heute) {
   const r = C.R(S); const ph = S.phase || 0;
-  if (ph >= 1 && S.team && S.team.service) return; // ab Phase 1 übernimmt der Service: siehe personal.js
   const ruf = S.markt.ruf || 20; const n = Math.max(1, Math.round((1.4 + ruf / 30 + (S.markt.werbung || 0) * 0.6) * (0.7 + r() * 0.6)));
   const typen = [['konto', 3 * Math.exp(M.vorsprung(S, 'giro') * 1.2)], ['anlage', 2.2 * Math.exp(Math.max(M.vorsprung(S, 'tagesgeld'), M.vorsprung(S, 'festgeld12')) * 1.6)], ['kredit', 2.5 * Math.exp(M.vorsprung(S, 'raten') * 1.4)], ['baufi', 0.6 * Math.exp(M.vorsprung(S, 'baufi') * 3)], ['firma', 0.7 * Math.exp(M.vorsprung(S, 'firma') * 1.3)]];
   const kunden = S.buerger.filter(p => p.kunde && p.typ === 'privat' && require('./bank.js').giroVon(S, p.id));
-  if (kunden.length) typen.push(['service', Math.min(4, kunden.length / 6)]);
+  if (kunden.length && !(ph >= 1 && S.team && S.team.service)) typen.push(['service', Math.min(4, kunden.length / 6)]); // Service-Anliegen übernimmt sonst das Team (personal.js)
   for (let i = 0; i < n; i++) {
     const [a, b] = r.pick(OEFFNUNG); const z = heute + r.int(a, b - 15);
     C.um(S, z, 'filiale', { neu: r.weighted(typen) });

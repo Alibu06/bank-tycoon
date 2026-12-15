@@ -135,6 +135,7 @@ const AKTIONEN = {
   refi(S, d) { return BK.refiAufnehmen(S, d); },
   rechnung_freigeben(S, d) { return require('./eigen.js').freigeben(S, d); },
   rechnung_reklamieren(S, d) { return require('./eigen.js').reklamieren(S, d); },
+  rechnung_weiter(S, d) { return require('./eigen.js').weiterleiten(S, d); },
   meldung(S, d) { return require('./aufsicht.js').einreichen(S, d); },
   kapitalplanung(S, d) { return require('./aufsicht.js').kapitalplanung(S, d); },
   ausbau(S, d) { return require('./ausbau.js').aktion(S, d); },
