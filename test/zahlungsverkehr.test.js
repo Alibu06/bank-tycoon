@@ -118,3 +118,19 @@ test('Floskeln: Abschied beendet das Gespräch, vorher erinnert der Kunde an off
   const b = f('Schönen Tag noch, tschüss!');
   assert.ok(b.r.ende && /Wiedersehen|Tschüss|alles Gute/.test(b.t), b.t); assert.equal(v.status, 'fertig');
 });
+
+test('Absage im Gespräch beendet ohne Mangel; Geschäftsbeziehung kündigen', () => {
+  const S = G.neuesSpiel(5); S.pause = false; S.zeit = K.tagBeginn(S.zeit) + 9 * 60 + 30;
+  const v = FI.ankunft(S, 'kredit'); A.aktion(S, 'filiale_ansprechen', { id: v.id });
+  const r = A.aktion(S, 'filiale_fragen', { text: 'Leider können wir Ihnen kein Kreditangebot machen' });
+  assert.ok(r.ende); assert.ok(!(v.maengel || []).includes('kein Kreditantrag angelegt'));
+  const { S: S2, p, k } = neuesKonto(13); A.aktion(S2, 'filiale_ende', {});
+  B.umsatz(S2, k, 500, 'Einzahlung', 'extern');
+  assert.ok(A.aktion(S2, 'kunde_kuendigen', { bid: p.id, art: 'fristlos', grund: '' }).fehler);
+  const x = A.aktion(S2, 'kunde_kuendigen', { bid: p.id, art: 'ordentlich', grund: '' }); assert.ok(x.ok, x.fehler);
+  const AN = require('../server/bankansicht.js');
+  assert.ok(!AN.kunden(S2).some(z => z.id === p.id), 'gekündigter Kunde steht noch in der Liste');
+  bis(S2, S2.zeit + 65 * K.TAG);
+  assert.equal(k.status, 'aufgeloest'); assert.equal(p.beziehung.status, 'beendet');
+  assert.ok(A.aktion(S2, 'konto_eroeffnen', { bid: p.id, produkt: 'giro', gebuehr: 4.9 }).fehler);
+});

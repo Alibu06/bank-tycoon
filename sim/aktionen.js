@@ -109,6 +109,7 @@ const AKTIONEN = {
   filiale_ende(S, d) { return FI.verabschieden(S, d); },
 
   // ---------- BankOS
+  kunde_kuendigen(S, d) { return KU.beziehungKuendigen(S, d); },
   kunde_anlegen(S, d) { return KU.kundeAnlegen(S, d); },
   konto_eroeffnen(S, d) { return KU.kontoEroeffnen(S, d); },
   kasse(S, d) { return KU.kasse(S, d); },

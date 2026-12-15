@@ -173,6 +173,7 @@ function gk1(S, v, text) {
   }
   return null;
 }
+const ABSAGE_RE = /(kein(en)? (kredit|kreditangebot|kreidtangebot|angebot|darlehen|finanzierung)\w*|können (wir|ich) (ihnen )?(das |den kredit |die finanzierung )?(leider )?nicht|leider (nicht|kein)|muss (ich|wir) (ihnen )?(leider )?absagen|lehnen (wir|ich) (das |den antrag )?ab|eine absage|nicht finanzieren)/i;
 const ZUSAGE = /melde mich|melden uns|(komme|kommen|meld\w*) .{0,25}(auf sie zu|bei ihnen)|schicke ihnen|sende ihnen|schreibe ihnen|rufe sie .{0,20}an|bekommen (sie|von mir) .{0,20}angebot|mit einem angebot|ein angebot (zu|per)|in den nächsten tagen|(die|ein paar) tage|alles notiert|notiert habe/i;
 const KURZDOC = { ausweis: 'Ausweiskopie', gehalt: 'Gehaltsabrechnungen', gehalt2: 'Gehaltsabrechnungen meines Partners', kontoauszug: 'Kontoauszüge', expose: 'das Exposé', bwa: 'die BWA', jahresabschluss: 'den Jahresabschluss', bareinzahlung: 'den Einzahlungsbeleg' };
 const DOCW = { ausweis: /ausweis|reisepass|legitimation/, gehalt: /gehalt|lohnabrechnung|lohnzettel|verdienstbescheinigung|abrechnung|einkommensnachweis|rentenbescheid/, kontoauszug: /kontoauszug|auszüge|kontoumsätze|umsatzliste/, expose: /expos|grundbuch|objektunterlagen|kaufvertrag|flurkarte|wohnfläche/, bwa: /\bbwa\b|betriebswirtschaftliche/, jahresabschluss: /jahresabschluss|bilanz/ };
@@ -383,6 +384,13 @@ function fragen(S, { frage, text }) {
     v.dialog.push({ von: v.bid, text: (v.stimmung < 40 ? 'Na gut. Aber bitte nicht zu lange, ich habe auch noch andere Angebote.' : C.R(S).pick(['Prima, dann warte ich auf Ihre Nachricht.', 'Gut, dann höre ich von Ihnen. Meine Mailadresse haben Sie?', 'Das klingt gut. Ich freue mich auf Ihr Angebot.'])) + (fehlt.length ? ` Brauchen Sie noch Unterlagen von mir, ${fehlt.length === 1 ? 'die ' + kd(fehlt[0]) : 'etwa ' + fehlt.slice(0, -1).map(kd).join(', ') + ' oder ' + kd(fehlt[fehlt.length - 1])}? Die kann ich Ihnen auch mailen.` : ''), keys: [] });
     return { ok: true, eintrag: v.dialog.length - 1, ki: false };
   }
+  // Absage im Gespräch: Kunde reagiert und geht, kein Antrag nötig
+  if (text && ABSAGE_RE.test(text) && ['kredit', 'baufi', 'firma'].includes(v.typ)) {
+    v.abgesagt = S.zeit; const p = C.buerger(S, v.bid); const bank = (D.KONKURRENZ.find(k => k.id === p.hausbank) || D.KONKURRENZ[0]).name;
+    const t = p.fake ? C.R(S).pick(['Schade. Dann versuche ich es eben woanders.', 'Aha. Na gut, dann gehe ich woanders hin.', 'Wie Sie meinen. Dann eben nicht.']) : C.R(S).pick([`Ach so. Schade … darf ich fragen, woran es liegt? Na ja, dann frage ich bei der ${bank}.`, `Hm. Das hatte ich mir anders vorgestellt. Dann muss ich wohl zur ${bank}.`]);
+    const r = verabschieden(S, { text }); v.dialog.push({ von: v.bid, text: t, vorgabe: t, keys: [] });
+    return { ok: true, ende: true, abschied: t, maengel: r.maengel, eintrag: v.dialog.length - 1, ki: true, besuch: v.id };
+  }
   const keys = frage ? [frage] : deuten(text);
   if (text) { const fl = floskel(S, v, text); if (fl && (!keys.length || ABSCHIED_RE.test(text))) {
     if (fl.ende) { const r = verabschieden(S, { text }); const e = { von: v.bid, text: fl.text, vorgabe: fl.text, keys: [] }; v.dialog.push(e); return { ok: true, ende: true, abschied: fl.text, maengel: r.maengel, eintrag: v.dialog.length - 1, ki: true, besuch: v.id }; }
@@ -426,6 +434,7 @@ function verabschieden(S, { text }) {
   if (v.typ === 'anlage' && !B.kontenVon(S, v.bid).some(k => k.produkt === v.wunsch.produkt)) maengel.push('keine Anlage eröffnet');
   if (['kredit', 'baufi', 'firma'].includes(v.typ) && !(S.antraege || []).some(a => a.kunde === v.bid)) {
     if (v.zugesagt) { v.wartetAngebot = true; C.um(S, K.inDiensttagen(S.zeit, v.typ === 'baufi' ? 5 : 3) + 10 * 60, 'filiale', { nachhaken: v.id }); }
+    else if (v.abgesagt) { if (p.fake) C.wert(S, { aufsicht: 0.3 }, 'Betrugsversuch im Gespräch abgewiesen'); else if (require('./welt.js').wahrePD(S, p, 0) < 0.03) C.wert(S, { kunden: -0.6 }, 'Guten Kunden ohne Prüfung abgewiesen'); }
     else maengel.push('kein Kreditantrag angelegt');
   }
   if (v.typ === 'service' && !v.erledigt) { maengel.push('Anliegen nicht erledigt'); const za = v.zvAnliegen && require('./zahlungsverkehr.js').Z(S).anliegen.find(a => a.id === v.zvAnliegen); if (za && za.status === 'offen') { za.status = 'verpasst'; } }

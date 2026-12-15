@@ -30,6 +30,7 @@ function kundeAnlegen(S, d) {
 }
 
 function kontoEroeffnen(S, { bid, produkt, zins, gebuehr, dispo }) {
+  { const pb = C.buerger(S, (arguments[1] || {}).bid); if (pb && pb.beziehung) return fehler(pb.keineNeuaufnahme ? 'Sperrvermerk: Geschäftsbeziehung wurde fristlos gekündigt, keine Neuaufnahme.' : 'Die Geschäftsbeziehung mit diesem Kunden ist gekündigt.'); }
   const p = C.buerger(S, bid); if (!p || !p.stamm) return fehler('Erst den Kunden in BankOS anlegen.');
   const pr = S.produkte[produkt]; if (!pr || pr.art !== 'einlage') return fehler('Produkt wählen.');
   zins = zins === '' || zins == null ? pr.zins : +String(zins).replace(',', '.'); gebuehr = gebuehr === '' || gebuehr == null ? (pr.gebuehr || 0) : +String(gebuehr).replace(',', '.');
@@ -51,6 +52,7 @@ function kontoEroeffnen(S, { bid, produkt, zins, gebuehr, dispo }) {
 }
 function termin(S, d) {
   if (d.art === 'gwgFolge') return gwgFolge(S, d);
+  if (d.art === 'beziehungEnde') return beziehungEnde(S, d);
   const k = B.konto(S, d.konto); if (!k || k.status !== 'aktiv') return;
   const p = C.buerger(S, k.kunde);
   if (d.art === 'einzahlung') { B.umsatz(S, k, d.betrag, `Überweisung von ${p.v} ${p.n} (Referenzkonto)`, 'extern'); C.toast(S, 'bankos', 'Geldeingang', `${d.betrag.toLocaleString('de-DE')} € auf ${S.produkte[k.produkt].name} von ${p.v} ${p.n}`, { konto: k.id }); }
@@ -145,4 +147,42 @@ function gwgFolge(S, d) {
     if (C.R(S).chance(0.5)) C.wert(S, { kunden: -1 }, 'Kunde merkt Rückfragen der Behörden');
   }
 }
-module.exports = { gwg, kundeAnlegen, kontoEroeffnen, termin, kasse, bargeldBestellen, prosegur, service };
+// ---------- Geschäftsbeziehung kündigen (Nr. 19 AGB-Banken): ordentlich mit zwei Monaten Frist, fristlos nur aus wichtigem Grund
+function beziehungKuendigen(S, { bid, art, grund }) {
+  const p = C.buerger(S, +bid); if (!p || !p.stamm) return fehler('Kunde nicht gefunden.');
+  if (p.beziehung) return fehler('Die Geschäftsbeziehung ist schon gekündigt.');
+  const g = String(grund || '').trim(); if (!['ordentlich', 'fristlos'].includes(art)) return fehler('Art der Kündigung wählen.');
+  if (art === 'fristlos' && g.length < 15) return fehler('Fristlos nur aus wichtigem Grund: bitte den Grund angeben (z. B. Täuschung mit gefälschten Unterlagen).');
+  const kr = B.B(S).kredite.filter(k => k.kunde === p.id && ['laufend', 'rueckstand', 'gekuendigt'].includes(k.status));
+  if (kr.length) return fehler('Der Kunde hat noch einen laufenden Kredit. Erst abwickeln (Kreditbestand), dann die Geschäftsbeziehung beenden.');
+  if (B.kontenVon(S, p.id).some(k => k.saldo < -0.01)) return fehler('Ein Konto ist im Minus. Erst ausgleichen lassen.');
+  if (B.kontenVon(S, p.id).some(k => k.sperren && k.sperren.length)) return fehler('Auf einem Konto liegt eine behördliche Sperre. Solange darf nichts ausgezahlt werden.');
+  // Wichtiger Grund: Täuschung (gefälschte Unterlagen erkannt) oder Behörden-/GwG-Verdacht
+  const KR = require('./kredit.js');
+  const wichtig = p.fake || (S.gwg || []).some(x => x.kunde === p.id && x.status === 'gemeldet') || KR.A(S).some(a => a.kunde === p.id && a.ergebnis === 'betrug_erkannt');
+  const wirksam = art === 'fristlos' ? K.inDiensttagen(S.zeit, 1) + 8 * 60 : K.tagBeginn(S.zeit + 61 * K.TAG) + 8 * 60;
+  p.beziehung = { art, grund: g, z: S.zeit, wirksam, status: 'gekuendigt' }; if (art === 'fristlos') p.keineNeuaufnahme = true;
+  const alt = require('./zahlungsverkehr.js').alt(S, p);
+  const b = BL.amtlich(S, p.id, `Kündigung der Geschäftsbeziehung ${p.v || ''} ${p.n}`.replace(/\s+/g, ' '), { behoerde: 'Milovanovic Kreditbank AG', adresse: 'Kaiserstraße 12 · 53721 Siegburg', an: `${p.anrede || (p.g === 'w' ? 'Frau' : 'Herrn')} ${p.v || ''} ${p.n}\n${p.stamm.strasse}\n${p.stamm.plz} ${p.stamm.ort}`, kopfRechts: [`Kunde ${p.stamm.nr}`, `Siegburg, ${K.datum(S.zeit)}`], titel: art === 'fristlos' ? 'Fristlose Kündigung der gesamten Geschäftsbeziehung' : 'Kündigung der gesamten Geschäftsbeziehung', absaetze: [
+    `Sehr geehrte${p.g === 'w' ? ' Frau' : 'r Herr'} ${p.n},`,
+    art === 'fristlos' ? `hiermit kündigen wir die gesamte Geschäftsbeziehung mit Ihnen aus wichtigem Grund fristlos (Nr. 19 Abs. 3 AGB-Banken). ${g ? 'Grund: ' + g + '.' : ''}` : `hiermit kündigen wir die gesamte Geschäftsbeziehung mit Ihnen ordentlich unter Einhaltung der Frist von zwei Monaten (Nr. 19 Abs. 1 AGB-Banken, § 675h BGB) zum ${K.datum(wirksam)}.`,
+    `Betroffen sind alle Konten: ${B.kontenVon(S, p.id).map(k => `${(S.produkte[k.produkt] || {}).name || k.produkt} ${k.iban || k.nr}`).join(', ') || 'keine'}. Ausgegebene Karten werden zum ${K.datum(wirksam)} gesperrt.`,
+    `Ein Guthaben überweisen wir zum ${K.datum(wirksam)} auf Ihr Konto bei der ${alt.name} (IBAN ${alt.iban}). Bitte stellen Sie Daueraufträge, Lastschriften und Gehaltseingänge rechtzeitig um.`,
+    'Ihre Daten bewahren wir im Rahmen der gesetzlichen Fristen auf (§ 257 HGB, § 147 AO, § 8 GwG) und löschen sie danach.',
+    'Mit freundlichen Grüßen'], zeichnung: 'Aleksandar Milovanovic · Vorstand', fuss: 'Milovanovic Kreditbank AG · Vorstand: Aleksandar Milovanovic · HRB 17702, AG Siegburg' }, { producer: 'BankOS Formularserver', creator: 'BankOS' });
+  p.beziehung.beleg = b.id;
+  if (art === 'fristlos' && !wichtig) { C.wert(S, { kunden: -1.5, ruf: -0.6, aufsicht: -0.4 }, 'Fristlose Kündigung ohne wichtigen Grund'); C.spaeter(S, C.R(S).int(120, 600), 'mail', { von: 'b:' + p.id, betreff: 'Ihre Kündigung', text: `Sehr geehrter Herr Milovanovic,\n\nIhre fristlose Kündigung ist für mich nicht nachvollziehbar. Ich habe mir nichts zuschulden kommen lassen. Ich werde mich bei der BaFin und beim Ombudsmann der privaten Banken beschweren.\n\n${p.v || ''} ${p.n}`, kat: 'Kunden' }); }
+  else if (art === 'ordentlich' && !wichtig) C.wert(S, { kunden: -0.4 }, 'Kunde gekündigt');
+  else C.spaeter(S, C.R(S).int(120, 900), 'mail', { von: 'b:' + p.id, betreff: 'Kündigung', text: C.R(S).pick([`Hallo,\n\nschon gut, ich habe verstanden.\n\n${p.n}`, `Sehr geehrter Herr Milovanovic,\n\nIhre Kündigung habe ich erhalten. Dann eben nicht.\n\n${p.v || ''} ${p.n}`]), kat: 'Kunden' });
+  C.um(S, wirksam, 'kunde', { art: 'beziehungEnde', bid: p.id });
+  return { ok: true, wirksam: K.datum(wirksam), beleg: b.id };
+}
+function beziehungEnde(S, d) {
+  const p = C.buerger(S, d.bid); if (!p || !p.beziehung || p.beziehung.status !== 'gekuendigt') return; const alt = require('./zahlungsverkehr.js').alt(S, p);
+  for (const k of B.kontenVon(S, p.id)) {
+    if (k.saldo > 0.009 && !(k.sperren && k.sperren.length)) B.umsatz(S, k, -k.saldo, `Auflösung: Guthaben an ${alt.name} ${alt.iban}`, 'extern', { typ: 'ueb', name: `${p.v || ''} ${p.n}`, iban: alt.iban });
+    if (Math.abs(k.saldo) < 0.01) { k.status = 'aufgeloest'; k.aufgeloest = S.zeit; for (const c of (k.karten || [])) if (['aktiv', 'bestellt', 'beantragt'].includes(c.status)) c.status = 'gesperrt'; if (k.zv) { k.zv.aktiv = false; k.zv.da = []; k.zv.mandate = []; } }
+  }
+  p.beziehung.status = B.kontenVon(S, p.id).length ? 'offen' : 'beendet'; p.beziehung.ende = S.zeit; p.gehaltHier = false; p.kunde = false;
+}
+module.exports = { beziehungKuendigen, beziehungEnde, gwg, kundeAnlegen, kontoEroeffnen, termin, kasse, bargeldBestellen, prosegur, service };
