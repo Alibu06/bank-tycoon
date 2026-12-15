@@ -1,0 +1,11 @@
+{
+  "name": "bank-tycoon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bank-Tycoon: Von der Ein-Mann-Bank in Siegburg (MKB Milovanovic Kreditbank) zum Weltkonzern. Läuft lokal im Browser.",
+  "scripts": {
+    "start": "node server/main.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" }
+}
