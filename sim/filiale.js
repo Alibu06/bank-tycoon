@@ -109,13 +109,34 @@ function vorgangVon(S, bid) { return F(S).liste.slice().reverse().find(v => v.bi
 const KARTE_RE = /giro-?card|giro-?karte|bank-?karte|ec-?karte|debit-?karte|konto-?karte|\bkarte\b/i, KREDIT_RE = /kredit-?karte|\bvisa\b/i, WECHSEL_RE = /unterschreib|unterschrift|konto-?wechsel|wechsel|ermächtigung|alte(s|n)? (bank|konto)/i, NICHTS_RE = /\b(nicht|nichts|nix|kein\w*)\b/i;
 // Kurze Antworten („richtig“, „ja“, „nein“) auf die letzte Frage des Kunden: feste Reaktion statt KI
 const JA_RE = /^(ja|jo|jap|jep|genau|richtig|korrekt|stimmt|ok(ay)?|gut|alles klar|passt|sicher|natürlich|klar|so ist es|exakt|absolut|selbstverständlich|richtig so)\b/i, NEIN_RE = /^(nein|nee|nö|leider nicht|nicht ganz|nicht ganz)\b/i;
+const ABSCHIED_RE = /(schönen tag|schönen abend|schönes wochenende|schöne feiertage|frohe weihnachten|guten heimweg|auf wiedersehen|wiedersehen|tschüss|tschüs|ciao|bis bald|bis dann|bis zum nächsten mal|machen sie('s| es) gut|alles gute|einen schönen|danke für ihren besuch|wir hören uns|wir sehen uns)/i;
+const DANKE_RE = /^(vielen )?(dank|danke)( schön| sehr| ihnen)?[.!]*$/i, MOMENT_RE = /(einen? (moment|augenblick|sekunde)|kurz warten|bitte warten|gleich wieder da|ich schaue kurz|ich prüfe das kurz)/i, NOCH_RE = /(sonst noch|noch etwas|noch was|noch fragen|weitere fragen|weiteres anliegen|kann ich (ihnen )?(sonst|noch)|war das alles|ist das alles|haben sie noch)/i, HALLO_RE = /^(hallo|guten (tag|morgen|abend)|moin|servus|grüß gott|herzlich willkommen)[\s,.!]*$/i, WIEGEHTS_RE = /wie geht('s| es)( ihnen)?/i;
+function offeneWuensche(S, v) {
+  const l = []; const B = require('./bank.js');
+  if (v.typ === 'konto' && !B.giroVon(S, v.bid)) l.push('Und das Girokonto – machen wir das heute noch fertig?');
+  if (v.giroNeu && !require('./zahlungsverkehr.js').wechselVon(S, v.giroNeu)) l.push('Und der Kontowechsel? Ich dachte, den machen wir gleich mit.');
+  if (v.giroNeu && !v.girocard) l.push('Bekomme ich eigentlich auch eine Karte zum Konto?');
+  if (v.wunsch && v.wunsch.visa && !v.visa && v.giroNeu && !v.visaNein) l.push('Und was ist mit der Visa-Kreditkarte, die ich gern hätte?');
+  if (v.typ === 'service' && !v.erledigt) l.push('Aber mein Anliegen ist noch nicht erledigt.');
+  return l;
+}
+function floskel(S, v, text) {
+  const t = String(text || '').trim(); if (t.length > 160) return null; const r = C.R(S);
+  if (ABSCHIED_RE.test(t)) { const o = offeneWuensche(S, v); if (o.length && !v.erinnert) { v.erinnert = true; return { text: 'Moment, eine Sache noch: ' + o[0] }; } return { text: r.pick(['Danke, Ihnen auch! Auf Wiedersehen.', 'Vielen Dank, Ihnen auch einen schönen Tag. Tschüss!', 'Danke für die Hilfe. Ihnen auch alles Gute!']), ende: true }; }
+  if (NOCH_RE.test(t)) { const o = offeneWuensche(S, v); return { text: o.length ? o.join(' ') : 'Nein, das war alles. Vielen Dank!' }; }
+  if (DANKE_RE.test(t)) return { text: r.pick(['Gern.', 'Ich danke Ihnen!', 'Nichts zu danken.']) };
+  if (MOMENT_RE.test(t)) return { text: r.pick(['Kein Problem, ich warte.', 'Klar, lassen Sie sich Zeit.']) };
+  if (WIEGEHTS_RE.test(t)) return { text: 'Gut, danke der Nachfrage. Und Ihnen?' };
+  if (HALLO_RE.test(t)) return { text: 'Hallo.' };
+  return null;
+}
 function kurzantwort(S, v, text) {
   const t = String(text || '').trim(); if (t.length > 90) return null;
   const ja = JA_RE.test(t), nein = NEIN_RE.test(t); const o = v.offen;
   if (o === 'wechsel_was' && (ja || nein || /unterschreib|ermächtigung|formular/i.test(t))) return 'Gut. Und was genau brauchen Sie von mir? Die IBAN meines alten Kontos habe ich jedenfalls dabei.';
-  if (o === 'wechsel_fertig') { v.offen = null; if (nein) return 'Was muss ich denn dann noch selbst machen?'; if (ja) return `Prima. Dann sage ich der ${v.offenBank || 'alten Bank'} gar nichts und warte einfach, bis das Gehalt bei Ihnen ankommt.`; }
-  if (o === 'visa_preis' && (ja || /\d/.test(t))) { v.offen = null; const n = +((/(\d+)/.exec(t) || [])[1] || 0); if (n > 60) return 'Hm, das ist mir zu viel. Dann lasse ich die Kreditkarte erst einmal.'; v.wunsch = { ...(v.wunsch || {}), visa: true }; return 'Das ist in Ordnung. Dann nehme ich die Visa.'; }
-  if (o === 'visa_preis' && nein) { v.offen = null; return 'Gut, dann erst einmal ohne.'; }
+  if (o === 'wechsel_fertig') { v.offen = null; if (nein) return 'Was muss ich denn dann noch selbst machen?'; if (ja) { const w = v.giroNeu && require('./zahlungsverkehr.js').wechselVon(S, v.giroNeu); const bank = v.offenBank || 'alten Bank'; return w && w.opt && w.opt.saldo ? `Prima. Dann kündige ich bei der ${bank} nichts selbst – das alte Konto wird ja zum Wechseldatum geschlossen und das Geld kommt zu Ihnen. Ab dann läuft auch das Gehalt bei Ihnen ein.` : `Prima. Das alte Konto bei der ${bank} lasse ich erst einmal offen, aber Gehalt und Abbuchungen laufen ab dem Wechseldatum bei Ihnen.`; } }
+  if (o === 'visa_preis' && (ja || /\d/.test(t))) { v.offen = null; const n = +((/(\d+)/.exec(t) || [])[1] || 0); if (n > 60) { v.visaNein = true; return 'Hm, das ist mir zu viel. Dann lasse ich die Kreditkarte erst einmal.'; } v.wunsch = { ...(v.wunsch || {}), visa: true }; return 'Das ist in Ordnung. Dann nehme ich die Visa.'; }
+  if (o === 'visa_preis' && nein) { v.offen = null; v.visaNein = true; return 'Gut, dann erst einmal ohne.'; }
   if (ja || nein) { v.offen = null; return nein ? 'Ach so, gut.' : C.R(S).pick(['Gut.', 'Prima.', 'Alles klar.', 'Schön.']); }
   return null;
 }
@@ -131,7 +152,7 @@ function gk1(S, v, text) {
     if (k && (k.karten || []).some(c => c.art === 'visa')) return 'Die Kreditkarte haben wir doch eben schon beantragt.';
     if (v.wunsch && v.wunsch.visa) return 'Ja, genau – eine Visa hätte ich gern dazu. Ein paar tausend Euro Rahmen reichen mir völlig.';
     if (r.chance(0.35)) { v.offen = 'visa_preis'; return 'Was kostet die denn im Jahr? Wenn es nicht zu teuer ist, nehme ich eine Visa gern mit.'; }
-    return 'Nein danke, eine Kreditkarte brauche ich nicht.';
+    v.visaNein = true; return 'Nein danke, eine Kreditkarte brauche ich nicht.';
   }
   if (KARTE_RE.test(t) && !/sperr/i.test(t)) {
     if (!k) return 'Gern – aber dafür brauche ich ja erst einmal das Konto, oder?';
@@ -356,6 +377,9 @@ function fragen(S, { frage, text }) {
     return { ok: true, eintrag: v.dialog.length - 1, ki: false };
   }
   const keys = frage ? [frage] : deuten(text);
+  if (text) { const fl = floskel(S, v, text); if (fl && (!keys.length || ABSCHIED_RE.test(text))) {
+    if (fl.ende) { const r = verabschieden(S, { text }); const e = { von: v.bid, text: fl.text, vorgabe: fl.text, keys: [] }; v.dialog.push(e); return { ok: true, ende: true, abschied: fl.text, maengel: r.maengel, eintrag: v.dialog.length - 1, ki: true, besuch: v.id }; }
+    v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: fl.text, vorgabe: fl.text, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   if (text && keys.every(k => k === 'kredite' && KREDIT_RE.test(text))) { const g = girokontoGespraech(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   if (text && !keys.length) { const g = kurzantwort(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
@@ -400,7 +424,7 @@ function verabschieden(S, { text }) {
   if (v.typ === 'service' && !v.erledigt) { maengel.push('Anliegen nicht erledigt'); const za = v.zvAnliegen && require('./zahlungsverkehr.js').Z(S).anliegen.find(a => a.id === v.zvAnliegen); if (za && za.status === 'offen') { za.status = 'verpasst'; } }
   if (v.giroNeu && !require('./zahlungsverkehr.js').wechselVon(S, v.giroNeu)) maengel.push('Kontowechselhilfe nicht erfasst (Kunde wollte wechseln)');
   if (v.giroNeu && !v.girocard) maengel.push('Keine girocard zum neuen Girokonto bestellt');
-  if (v.wunsch && v.wunsch.visa && !v.visa && v.giroNeu) maengel.push('Kreditkartenwunsch (Visa) nicht bearbeitet');
+  if (v.wunsch && v.wunsch.visa && !v.visa && !v.visaNein && v.giroNeu) maengel.push('Kreditkartenwunsch (Visa) nicht bearbeitet');
   if (v.typ !== 'service' && !v.fragen.includes('person') && !v.uebergeben.includes('ausweis')) maengel.push('Ausweis nicht gesehen (Legitimation fehlt)');
   const d = maengel.length ? -2 : 1.2; C.wert(S, { kunden: d, ruf: maengel.length ? -0.5 : 0.4 }, `Beratung ${p.v || p.firma}`);
   v.maengel = maengel; S.stat = S.stat || {}; S.stat.beratungen = (S.stat.beratungen || 0) + 1;

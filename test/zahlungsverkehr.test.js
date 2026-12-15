@@ -104,6 +104,17 @@ test('Kurze Antworten: passende Vorgabe für die KI statt Anliegen', () => {
   const f = t => { const r = A.aktion(S, 'filiale_fragen', { text: t }); return { t: v.dialog[v.dialog.length - 1].text, ki: r.ki }; };
   assert.equal(v.offen, 'wechsel_was');
   A.aktion(S, 'zkg_erfassen', { konto: k.id, iban: ZV.alt(S, p).iban, datum: wechselDatum(S) });
-  const a = f('richtig'); assert.ok(/warte/.test(a.t), a.t);
+  const a = f('richtig'); assert.ok(/Gehalt/.test(a.t), a.t);
   assert.ok(!/Wie meinen/.test(f('ok').t));
+});
+
+test('Floskeln: Abschied beendet das Gespräch, vorher erinnert der Kunde an offene Wünsche', () => {
+  const { S, v, k } = neuesKonto(3);
+  const f = t => { const r = A.aktion(S, 'filiale_fragen', { text: t }); return { r, t: v.dialog[v.dialog.length - 1].text }; };
+  assert.ok(!/Wie meinen/.test(f('Einen Moment bitte.').t));
+  const a = f('Super, dann wünsche ich Ihnen noch einen schönen Tag!');
+  assert.ok(!a.r.ende && /Moment, eine Sache noch/.test(a.t), a.t);
+  A.aktion(S, 'karte_giro', { konto: k.id });
+  const b = f('Schönen Tag noch, tschüss!');
+  assert.ok(b.r.ende && /Wiedersehen|Tschüss|alles Gute/.test(b.t), b.t); assert.equal(v.status, 'fertig');
 });

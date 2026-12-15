@@ -41,7 +41,7 @@ export default class Filiale extends App {
   render() {
     const d = this.d; if (!d) return; const a = d.aktuell;
     const warte = d.warte.map(v => `<div class="bp-w"><span class="av" style="background:${farbe('j' + v.id)}">${v.g === 'w' ? '♀' : '♂'}</span><div style="flex:1"><b>${esc(v.person)}</b><div class="bo-mu" style="font-size:12px">wartet seit ${v.wartet} Min.${v.kunde ? ' · Kunde' : ''}</div></div><button class="bo-btn pri" data-a="ansprechen" data-v="${v.id}" ${a ? 'disabled' : ''}>Ansprechen</button></div>`).join('') || '<div class="bp-w bo-mu">Niemand wartet.</div>';
-    const heute = d.heute.length ? `<h4>Heute</h4><div style="max-height:180px;overflow:auto">${d.heute.slice().reverse().map(v => `<div class="bp-w" style="font-size:12.5px"><span style="flex:1">${esc(v.person)} · ${TYP[v.typ]}</span>${v.status === 'gegangen' ? '<span class="bo-tag r">gegangen</span>' : v.maengel.length ? `<span class="bo-tag o" title="${esc(v.maengel.join(', '))}">${v.maengel.length} offen</span>` : '<span class="bo-tag g">erledigt</span>'}</div>`).join('')}</div>` : '';
+    const heute = '';
     if (!a) {
       this.zeichne(`<div class="bp"><div class="bp-szene"><div class="bp-bild">${szene(null)}</div><div class="bp-leer"><b>${d.offen ? 'Der Beratungsplatz ist frei.' : 'Die Filiale ist geschlossen.'}</b><span>Öffnungszeiten: Mo–Fr 9:00–12:30 und 14:00–17:00 Uhr, Do bis 18:00 Uhr</span></div></div>
         <div class="bp-rechts"><h4>Wartebereich (${d.warte.length})</h4>${warte}${heute}</div></div>`);
@@ -65,7 +65,7 @@ export default class Filiale extends App {
   }
   async a_ansprechen(v) { await this.aktion('filiale_ansprechen', { id: +v }); this.aktualisieren(); }
   async a_frage(k) { await this.aktion('filiale_fragen', { frage: k }); this.aktualisieren(); }
-  async a_sagen() { const i = $('[data-k="frei"]', this.el); const t = i.value.trim(); if (!t) return; i.value = ''; await this.aktion('filiale_fragen', { text: t }); this.aktualisieren(); setTimeout(() => this.aktualisieren(), 2500); setTimeout(() => this.aktualisieren(), 6000); }
+  async a_sagen() { const i = $('[data-k="frei"]', this.el); const t = i.value.trim(); if (!t) return; i.value = ''; const r = await this.aktion('filiale_fragen', { text: t }); if (r && r.ende && r.abschied) this.shell.hinweis(r.abschied); this.aktualisieren(); setTimeout(() => this.aktualisieren(), 2500); setTimeout(() => this.aktualisieren(), 6000); }
   async a_unterlagen() { const l = Object.keys(this.d.belege).filter(k => { const c = $(`[data-k="u_${k}"]`, this.el); return c && c.checked; }); if (!l.length) return this.shell.hinweis('Bitte mindestens eine Unterlage ankreuzen.'); await this.aktion('filiale_unterlagen', { liste: l }); this.aktualisieren(); }
   async a_ende() { const r = await this.aktion('filiale_ende', {}); this.aktualisieren(); }
   a_bankos() { this.shell.oeffne('bankos', { bereich: 'kunden', besuch: true }); }

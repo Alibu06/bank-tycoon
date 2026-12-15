@@ -190,7 +190,7 @@ const POST = {
     const r = A.aktion(S, typ, daten);
     if (typ === 'teams_senden' && !daten.chat && r.chat) daten.chat = r.chat;
     if (frei && !r.fehler) nachFreitext(typ, daten, vorher);
-    if (typ === 'filiale_fragen' && r.ki) nachFiliale({ id: FI.F(S).aktuell, eintrag: r.eintrag });
+    if (typ === 'filiale_fragen' && r.ki) nachFiliale({ id: r.besuch || FI.F(S).aktuell, eintrag: r.eintrag });
     if (typ === 'feierabend' && !r.fehler) { try { speichern(); } catch { } }
     return r;
   },
