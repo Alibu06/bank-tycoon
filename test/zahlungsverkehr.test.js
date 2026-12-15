@@ -98,3 +98,12 @@ test('Gespräch Girokonto: Kunde versteht Karte, Kreditkarte, Kontowechsel', () 
   assert.ok(/schon bestellt/.test(f('Soll ich Ihnen eine Bankkarte bestellen?')));
   assert.ok(!/Wie meinen Sie|Laufende Kredite|Kredit/.test(f('Möchten Sie auch eine Kreditkarte?')));
 });
+
+test('Kurze Antworten: passende Vorgabe für die KI statt Anliegen', () => {
+  const { S, v, p, k } = neuesKonto(3);
+  const f = t => { const r = A.aktion(S, 'filiale_fragen', { text: t }); return { t: v.dialog[v.dialog.length - 1].text, ki: r.ki }; };
+  assert.equal(v.offen, 'wechsel_was');
+  A.aktion(S, 'zkg_erfassen', { konto: k.id, iban: ZV.alt(S, p).iban, datum: wechselDatum(S) });
+  const a = f('richtig'); assert.ok(/warte/.test(a.t), a.t);
+  assert.ok(!/Wie meinen/.test(f('ok').t));
+});

@@ -119,6 +119,12 @@ async function nachFreitext(typ, d, vorher) {
 }
 
 // ---------- Beratungsplatz: freie Frage -> die Simulation wählt die Fakten, die KI formuliert sie
+function filialStand(v) {
+  const B = require('../sim/bank.js'); const ZV = require('../sim/zahlungsverkehr.js'); const k = B.giroVon(S, v.bid); const t = [];
+  const p = C.buerger(S, v.bid); if (p.stamm) t.push('du bist als Kunde angelegt');
+  if (k) { t.push('dein Girokonto bei der MKB ist eröffnet'); const w = ZV.wechselVon(S, k.id); if (w) t.push('du hast die Ermächtigung zur Kontowechselhilfe unterschrieben, die Bank kümmert sich um den Umzug deiner Zahlungen'); if ((k.karten || []).some(c => c.art === 'giro')) t.push('die girocard ist bestellt'); if ((k.karten || []).some(c => c.art === 'visa')) t.push('die Visa-Kreditkarte ist beantragt'); }
+  return t.join('; ');
+}
 async function nachFiliale(r) {
   const v = FI.besuch(S, r.id); if (!v) return;
   const e = v.dialog[r.eintrag]; if (!e || e.kiFertig) return;
@@ -127,8 +133,8 @@ async function nachFiliale(r) {
   const fakten = (e.keys || []).map(k => v.fakten[k] && v.fakten[k].text).filter(Boolean);
   const p = C.buerger(S, v.bid);
   try {
-    const t = await ki.tresen({ person: `${p.v} ${p.n}${p.typ === 'firma' ? ' (' + p.firma + ')' : ''}`, alter: p.alter, art: p.art, stimmung: v.stimmung, anliegen: (v.fakten.anliegen || {}).text || v.typ, frage, fakten, datum: K.datumLang(S.zeit), hintergrund: [v.fakten.familie && v.fakten.familie.text, v.fakten.partner && v.fakten.partner.text].filter(Boolean).join(' ') });
-    const zahlen = fakten.join(' ').match(/\d[\d.,:]*/g) || [];
+    const t = await ki.tresen({ person: `${p.v} ${p.n}${p.typ === 'firma' ? ' (' + p.firma + ')' : ''}`, alter: p.alter, art: p.art, stimmung: v.stimmung, anliegen: (v.fakten.anliegen || {}).text || v.typ, frage, fakten, datum: K.datumLang(S.zeit), verlauf: v.dialog.slice(Math.max(0, r.eintrag - 11), r.eintrag - 1).map(x => ({ ich: x.von !== 'MIL', text: x.text })), vorgabe: e.vorgabe || null, stand: filialStand(v), hintergrund: [v.fakten.familie && v.fakten.familie.text, v.fakten.partner && v.fakten.partner.text].filter(Boolean).join(' ') });
+    const zahlen = (fakten.join(' ') + ' ' + (e.vorgabe || '')).match(/\d[\d.,:]*/g) || [];
     if (t && t.length > 3 && zahlen.every(z => t.includes(z.replace(/[.,:]$/, '')))) { e.text = t; e.kiFertig = true; }
   } catch (err) { console.error('KI Beratung:', err.message); }
 }

@@ -64,11 +64,11 @@ ${fakten || '-'}`;
   }
 
   // Beratungsplatz: die Simulation hat entschieden, WAS die Person sagt (Fakten). Die KI macht daraus einen natürlichen Satz.
-  async tresen({ person, alter, art, stimmung, anliegen, frage, fakten, datum, hintergrund }) {
+  async tresen({ person, alter, art, stimmung, anliegen, frage, fakten, datum, hintergrund, verlauf, vorgabe, stand }) {
     const sys = `Du spielst ${person}${alter ? ` (${alter} Jahre)` : ''}, eine Kundin oder einen Kunden am Beratungsplatz der Milovanovic Kreditbank (MKB) in Siegburg. Anliegen: ${anliegen}. Charakter: ${art || 'normal'}. Stimmung: ${stimmung < 35 ? 'genervt, ungeduldig' : stimmung < 60 ? 'aufgeregt' : 'ruhig, kooperativ'}. Heute ist ${datum}.${hintergrund ? `\nDein Haushalt (nur damit du dir nichts Widersprüchliches ausdenkst, nicht von dir aus erzählen): ${hintergrund}` : ''}
-Der Bankberater hat dich gerade etwas gefragt. Antworte in gesprochener Alltagssprache, höchstens 3 Sätze.
-WICHTIG: Sag nur, was in den Fakten steht. Erfinde keine weiteren Angaben (keine Namen, Nummern, Uhrzeiten, Orte, Beträge), lass keine Zahl weg und ändere keine. Wenn die Fakten leer sind, sag, dass du dazu nichts weißt oder die Frage nicht verstehst. Keine Anführungszeichen, kein Name davor.`;
-    const user = `Frage des Beraters: "${frage}"\n\nFakten, die du nennen sollst:\n${fakten.length ? fakten.map(f => '- ' + f).join('\n') : '- (keine passenden Fakten)'}`;
+${stand ? `Was im Gespräch schon erledigt ist: ${stand}\n` : ''}Der Bankberater hat gerade etwas zu dir gesagt. Antworte in gesprochener Alltagssprache, höchstens 3 Sätze, und reagiere direkt auf das, was er gesagt hat – passend zum bisherigen Gesprächsverlauf. Wiederhole nicht dein Anliegen, wenn er nur etwas bestätigt oder dir etwas erklärt; dann reagiere kurz darauf (zustimmen, nachfragen, danken).
+WICHTIG: Erfinde keine neuen Angaben über dich (keine Namen, Nummern, Uhrzeiten, Orte, Beträge), lass keine Zahl aus den Fakten weg und ändere keine. Keine Anführungszeichen, kein Name davor.`;
+    const user = `${verlauf && verlauf.length ? `Bisheriges Gespräch:\n${verlauf.map(r => (r.ich ? 'Du: ' : 'Berater: ') + r.text).join('\n')}\n\n` : ''}Der Berater sagt jetzt: "${frage}"\n\n${fakten.length ? `Fakten, die du nennen sollst:\n${fakten.map(f => '- ' + f).join('\n')}` : vorgabe ? `Sinngemäß antwortest du: ${vorgabe}` : 'Dazu gibt es keine Fakten: Wenn er etwas über dich wissen will, sag, dass du das nicht weißt. Wenn er etwas erklärt, bestätigt oder anbietet, reagiere natürlich darauf.'}`;
     return (await this.chat([{ role: 'system', content: sys }, { role: 'user', content: user }], { temp: 0.6 })).replace(/^["„]|["“]$/g, '').trim();
   }
 }

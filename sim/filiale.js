@@ -107,6 +107,18 @@ function vorgangVon(S, bid) { return F(S).liste.slice().reverse().find(v => v.bi
 
 // Angebote/Hinweise zum Girokonto, die keine Frage nach Fakten sind (Karte, Kreditkarte, Kontowechsel)
 const KARTE_RE = /giro-?card|giro-?karte|bank-?karte|ec-?karte|debit-?karte|konto-?karte|\bkarte\b/i, KREDIT_RE = /kredit-?karte|\bvisa\b/i, WECHSEL_RE = /unterschreib|unterschrift|konto-?wechsel|wechsel|ermächtigung|alte(s|n)? (bank|konto)/i, NICHTS_RE = /\b(nicht|nichts|nix|kein\w*)\b/i;
+// Kurze Antworten („richtig“, „ja“, „nein“) auf die letzte Frage des Kunden: feste Reaktion statt KI
+const JA_RE = /^(ja|jo|jap|jep|genau|richtig|korrekt|stimmt|ok(ay)?|gut|alles klar|passt|sicher|natürlich|klar|so ist es|exakt|absolut|selbstverständlich|richtig so)\b/i, NEIN_RE = /^(nein|nee|nö|leider nicht|nicht ganz|nicht ganz)\b/i;
+function kurzantwort(S, v, text) {
+  const t = String(text || '').trim(); if (t.length > 90) return null;
+  const ja = JA_RE.test(t), nein = NEIN_RE.test(t); const o = v.offen;
+  if (o === 'wechsel_was' && (ja || nein || /unterschreib|ermächtigung|formular/i.test(t))) return 'Gut. Und was genau brauchen Sie von mir? Die IBAN meines alten Kontos habe ich jedenfalls dabei.';
+  if (o === 'wechsel_fertig') { v.offen = null; if (nein) return 'Was muss ich denn dann noch selbst machen?'; if (ja) return `Prima. Dann sage ich der ${v.offenBank || 'alten Bank'} gar nichts und warte einfach, bis das Gehalt bei Ihnen ankommt.`; }
+  if (o === 'visa_preis' && (ja || /\d/.test(t))) { v.offen = null; const n = +((/(\d+)/.exec(t) || [])[1] || 0); if (n > 60) return 'Hm, das ist mir zu viel. Dann lasse ich die Kreditkarte erst einmal.'; v.wunsch = { ...(v.wunsch || {}), visa: true }; return 'Das ist in Ordnung. Dann nehme ich die Visa.'; }
+  if (o === 'visa_preis' && nein) { v.offen = null; return 'Gut, dann erst einmal ohne.'; }
+  if (ja || nein) { v.offen = null; return nein ? 'Ach so, gut.' : C.R(S).pick(['Gut.', 'Prima.', 'Alles klar.', 'Schön.']); }
+  return null;
+}
 function girokontoGespraech(S, v, text) {
   const t0 = String(text || ''); const teile = t0.split(/(?<=[.?!])\s+/).filter(Boolean); const out = [];
   for (const x of (teile.length > 1 ? teile : [t0])) { const g = gk1(S, v, x); if (g && !out.includes(g)) out.push(g); }
@@ -118,7 +130,8 @@ function gk1(S, v, text) {
   if (KREDIT_RE.test(t)) {
     if (k && (k.karten || []).some(c => c.art === 'visa')) return 'Die Kreditkarte haben wir doch eben schon beantragt.';
     if (v.wunsch && v.wunsch.visa) return 'Ja, genau – eine Visa hätte ich gern dazu. Ein paar tausend Euro Rahmen reichen mir völlig.';
-    return r.chance(0.35) ? 'Was kostet die denn im Jahr? Wenn es nicht zu teuer ist, nehme ich eine Visa gern mit.' : 'Nein danke, eine Kreditkarte brauche ich nicht.';
+    if (r.chance(0.35)) { v.offen = 'visa_preis'; return 'Was kostet die denn im Jahr? Wenn es nicht zu teuer ist, nehme ich eine Visa gern mit.'; }
+    return 'Nein danke, eine Kreditkarte brauche ich nicht.';
   }
   if (KARTE_RE.test(t) && !/sperr/i.test(t)) {
     if (!k) return 'Gern – aber dafür brauche ich ja erst einmal das Konto, oder?';
@@ -343,7 +356,8 @@ function fragen(S, { frage, text }) {
     return { ok: true, eintrag: v.dialog.length - 1, ki: false };
   }
   const keys = frage ? [frage] : deuten(text);
-  if (text && keys.every(k => k === 'kredite' && KREDIT_RE.test(text))) { const g = girokontoGespraech(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, ki: false }); return { ok: true, eintrag: v.dialog.length - 1, ki: false }; } }
+  if (text && keys.every(k => k === 'kredite' && KREDIT_RE.test(text))) { const g = girokontoGespraech(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
+  if (text && !keys.length) { const g = kurzantwort(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
   const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : 'Wie meinen Sie das?', keys, ki: !ant.length };
