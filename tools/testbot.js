@@ -49,6 +49,10 @@ function kredite(S) {
 }
 function buero(S) {
   const b = B.B(S);
+  // Konditionen einmal im Monat an den Markt anpassen (Einlagen knapp unter dem EZB-Satz, Kredite mit Marge)
+  const mon = K.iso(S.zeit).slice(0, 7); if (S.botKond !== mon) { S.botKond = mon; const M = require('../sim/markt.js'); const lz = S.markt.leitzins;
+    const setz = (id, z) => { if (Math.abs(S.produkte[id].zins - z) > 0.04) ak(S, 'produkt', { id, zins: Math.round(z * 100) / 100 }); };
+    setz('tagesgeld', Math.min(lz - 0.3, M.bester(S, 'tagesgeld') + 0.05)); setz('festgeld12', Math.min(lz - 0.1, M.bester(S, 'festgeld12') + 0.05)); setz('raten', Math.max(lz + 3.2, M.bester(S, 'raten') - 0.1)); setz('baufi', Math.max(S.markt.kapital + 0.9, M.bester(S, 'baufi'))); }
   if (b.kasse < 15000 && !S.botBargeld) { ak(S, 'bargeld', { betrag: 30000 }); S.botBargeld = S.zeit; } if (S.botBargeld && S.zeit - S.botBargeld > 2 * K.TAG) S.botBargeld = null;
   for (const x of require('../sim/eigen.js').E(S).rechnungen.filter(x => x.status === 'offen')) { if (x.fehlerArt) ak(S, 'rechnung_reklamieren', { id: x.id, text: x.fehlerArt === 'doppelt' ? 'Diese Rechnung haben wir bereits bezahlt (doppelt).' : x.fehlerArt === 'nicht_bestellt' ? 'Wir haben diesen Eintrag nie bestellt. Bitte stornieren.' : 'Der Betrag entspricht nicht dem Vertrag. Bitte korrigieren.' }); else ak(S, 'rechnung_freigeben', { id: x.id }); }
   for (const m of AU.A(S).meldungen.filter(m => ['offen', 'rueckfrage'].includes(m.status))) ak(S, 'meldung', { id: m.id, werte: Object.fromEntries(Object.entries(m.soll).map(([k, v]) => [k, String(v).replace('.', ',')])) });

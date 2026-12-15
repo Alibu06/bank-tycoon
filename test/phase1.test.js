@@ -28,6 +28,8 @@ test('Phase 1: Anzeige, Bewerbungen, Einstellung, Lohnlauf, Filiale, Kapitalerh�
     T.tag(S); assert.ok(bilanzOk(S), 'Bilanz ' + i);
   }
   assert.ok(P.lohnlaeufe.some(l => l.status === 'bezahlt'), 'kein Lohnlauf bezahlt');
+  // Umbau dauert 30–45 Diensttage: ggf. bis zur Eröffnung und einem Monatsabschluss weiterspielen
+  for (let i = 0; i < 120 && filiale && !(AB.offen(S).length && AB.offen(S)[0].kunden > 0); i++) { T.tag(S); assert.ok(bilanzOk(S)); }
   if (filiale) assert.ok(AB.offen(S).length === 1 && AB.offen(S)[0].kunden > 0, 'Filiale ohne Kunden');
   assert.ok(require('../sim/kredit.js').A(S).some(a => a.marktfolge), 'keine Marktfolge-Voten');
   const vorher = B.B(S).kapital; assert.ok(A.aktion(S, 'ausbau', { was: 'kapital', betrag: '500.000' }).ok); assert.equal(B.B(S).kapital, vorher + 500000); assert.ok(bilanzOk(S));

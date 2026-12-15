@@ -11,6 +11,12 @@ const r2 = x => Math.round(x * 100) / 100;
 const eur = x => Math.round(x).toLocaleString('de-DE') + ' €';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const GEO = { siegburg: [7.2052, 50.7998], hennef: [7.2836, 50.7756], troisdorf: [7.1557, 50.816], staugustin: [7.1867, 50.77], lohmar: [7.2153, 50.8395], koenigswinter: [7.192, 50.683], badhonnef: [7.227, 50.645], niederkassel: [7.039, 50.815], bornheim: [6.999, 50.76], rheinbach: [6.949, 50.626], eitorf: [7.448, 50.77], much: [7.403, 50.905], beuel: [7.125, 50.737],
+  bonn: [7.0982, 50.7374], koeln: [6.9583, 50.9375], duesseldorf: [6.7735, 51.2277], leverkusen: [6.984, 51.0459], bergischgladbach: [7.136, 50.992], aachen: [6.0839, 50.7753], koblenz: [7.589, 50.3569], neuwied: [7.461, 50.428], euskirchen: [6.787, 50.66], gummersbach: [7.563, 51.027], trier: [6.6413, 49.749], dortmund: [7.4653, 51.5136], essen: [7.0116, 51.4556],
+  berlin: [13.388, 52.517], hamburg: [9.9937, 53.5511], muenchen: [11.582, 48.1351], frankfurt: [8.6821, 50.1109], stuttgart: [9.1829, 48.7758], leipzig: [12.3731, 51.3397], dresden: [13.7373, 51.0504], hannover: [9.732, 52.3759], nuernberg: [11.0767, 49.4521], bremen: [8.8017, 53.0793], mannheim: [8.466, 49.4875], karlsruhe: [8.4037, 49.0069], muenster: [7.6261, 51.9607],
+  freiburg: [7.8421, 47.999], kiel: [10.1228, 54.3233], rostock: [12.0991, 54.0924], erfurt: [11.0299, 50.9848], magdeburg: [11.6276, 52.1205], augsburg: [10.8978, 48.3705], regensburg: [12.1016, 49.0134], potsdam: [13.0645, 52.3906] };
+// gleiche Projektion wie web/img/de-karte.svg (600 × 800)
+const proj = ([lon, lat]) => [((lon - 5.7) * 0.6266038 * 97.434185 + 10).toFixed(1), ((55.15 - lat) * 97.434185 + 10).toFixed(1)];
 // Standorte: [id, Ort, Einwohner, Kaufkraftindex, Konkurrenzdichte 0..1, ab Phase, Bundesland]
 const STANDORTE = [
   ['hennef', 'Hennef (Sieg)', 48000, 1.04, 0.5, 1, 'NRW'], ['troisdorf', 'Troisdorf', 77000, 1.0, 0.6, 1, 'NRW'], ['staugustin', 'Sankt Augustin', 56000, 1.02, 0.55, 1, 'NRW'],
@@ -28,7 +34,7 @@ const STANDORTE = [
   ['muenster', 'Münster', 320000, 1.05, 0.75, 3, 'NRW'], ['freiburg', 'Freiburg im Breisgau', 236000, 1.0, 0.7, 3, 'BW'], ['kiel', 'Kiel', 247000, 0.92, 0.65, 3, 'SH'],
   ['rostock', 'Rostock', 210000, 0.85, 0.55, 3, 'MV'], ['erfurt', 'Erfurt', 215000, 0.87, 0.6, 3, 'TH'], ['magdeburg', 'Magdeburg', 240000, 0.86, 0.6, 3, 'ST'],
   ['augsburg', 'Augsburg', 300000, 1.0, 0.75, 3, 'BY'], ['regensburg', 'Regensburg', 155000, 1.08, 0.65, 3, 'BY'], ['potsdam', 'Potsdam', 185000, 1.02, 0.6, 3, 'BB'],
-].map(([id, ort, einw, kk, konk, ab, land]) => ({ id, ort, einw, kk, konk, ab, land }));
+].map(([id, ort, einw, kk, konk, ab, land]) => ({ id, ort, einw, kk, konk, ab, land, geo: GEO[id] }));
 const TYPEN = {
   klein: { name: 'SB-/Kleinfiliale (2 Plätze)', invest: 180000, flaeche: 90, mieteQm: 14, personal: 2, faktor: 0.55 },
   standard: { name: 'Beratungsfiliale (4–6 Plätze)', invest: 380000, flaeche: 220, mieteQm: 16, personal: 4, faktor: 1 },
@@ -119,6 +125,7 @@ function aggNeu(S) {
   const g = S.agg || (S.agg = { aktiva: 0, passiva: 0, rwa: 0, hqla: 0, sicht: 0, abfluss: 0, kunden: 0, konten: 0 });
   g.rwa = r2(g.aktiva * 0.75); g.sicht = r2(g.passiva * 0.6); g.abfluss = r2(g.sicht * 0.08 + g.passiva * 0.4 * 0.05);
   g.kunden = filialen(S).reduce((a, f) => a + Math.round(f.kunden), 0); g.konten = Math.round(g.kunden * 1.4);
+  require('./konzern.js').einheitenAgg(S);
 }
 function filialMonat(S) {
   const r = C.R(S); const kz = B.kennzahlen(S);
@@ -200,8 +207,9 @@ function pruefungEnde(S, jahr) {
 function tag(S, heute) {
   if (K.monat(heute) === 2 && K.istDiensttag(heute) && K.jahr(heute) >= 2027) pruefungStarten(S);
   if (K.istDiensttag(heute)) phasePruefen(S);
+  require('./konzern.js').tag(S, heute);
 }
-function monat(S) { filialMonat(S); }
+function monat(S) { filialMonat(S); require('./konzern.js').monat(S); }
 function termin(S, d) {
   if (d.art === 'eroeffnung') { const f = filialen(S).find(x => x.id === d.filiale); if (!f || f.status !== 'umbau') return; f.status = 'offen'; f.eroeffnet = S.zeit; C.toast(S, 'bankos', 'Filiale eröffnet', `Die MKB-Filiale ${f.ort} ist geöffnet.`); C.wert(S, { ruf: 2 }, 'Neue Filiale ' + f.ort); C.mail(S, { von: 'x:presse', betreff: `MKB eröffnet in ${f.ort}`, text: `Guten Tag Herr Milovanovic,\n\nzur Eröffnung in ${f.ort} bringen wir morgen einen kurzen Bericht mit Foto. Viel Erfolg!\n\nRhein-Sieg-Anzeiger`, kat: 'Sonstiges' }); }
   if (d.art === 'pruefungEnde') pruefungEnde(S, d.jahr);
@@ -212,6 +220,7 @@ function aktion(S, d) {
     case 'aendern': return aendern(S, d);
     case 'schliessen': return schliessen(S, d);
     case 'kapital': return kapitalerhoehung(S, d);
+    case 'projekt': return require('./konzern.js').projektStarten(S, d);
   }
   return fehler('Unbekannt.');
 }
@@ -244,12 +253,25 @@ function filialenHtml(S) {
     <div class="bo-hint" style="margin-top:8px">Filialen wachsen je nach Standortpotenzial, Leitung, Personal, Konditionen und Ruf. Offensive Kreditpolitik bringt Wachstum, aber mehr Ausfälle. Fällt die Gesamtkapitalquote unter 13 %, stoppen die Filialen neue Kredite.</div></div>`;
   const ang = angebote(S);
   const neu = `<div class="bo-card"><h3>Standortangebote <small>${S.phase >= 3 ? 'ganz Deutschland' : S.phase >= 2 ? 'NRW und Rheinland-Pfalz' : 'Rhein-Sieg-Kreis und Bonn-Beuel'}</small></h3>${ma.length ? '' : '<div class="bo-hint" style="margin-bottom:8px">Für jede Filiale brauchst du eine Filialleitung. Schalte unter Personal eine Anzeige „Filialleiter/in“.</div>'}<table class="bo-t"><tr><th>Ort</th><th>Land</th><th class="r">Einwohner</th><th>Kaufkraft</th><th>Wettbewerb</th><th>Objekt</th><th class="r">Potenzial (Kunden)</th><th></th></tr>${ang.map(a => `<tr><td><b>${esc(a.ort)}</b></td><td>${a.land}</td><td class="r">${a.einw.toLocaleString('de-DE')}</td><td>${Math.round(a.kk * 100)}</td><td>${a.konk > 0.8 ? tagH('sehr hoch', 'r') : a.konk > 0.55 ? tagH('hoch', 'o') : tagH('mittel', 'g')}</td><td>${esc(a.lage)}<br><small class="bo-mu">Miete ca. ${eur(TYPEN.standard.flaeche * TYPEN.standard.mieteQm * a.mieteFaktor * 1.19)} (Standard)</small></td><td class="r">${a.potenzial.toLocaleString('de-DE')}</td><td style="white-space:nowrap"><select data-k="ft_${a.id}">${Object.entries(TYPEN).map(([k, t]) => `<option value="${k}" ${k === 'standard' ? 'selected' : ''}>${esc(t.name)} – ${eur(t.invest)}</option>`).join('')}</select> <select data-k="fl_${a.id}"><option value="">Leitung …</option>${ma.map(m => `<option value="${m.id}">${esc(m.v + ' ' + m.n)}</option>`).join('')}</select> <button class="bo-btn pri" data-a="ausbau" data-v="eroeffnen" data-d='{"standort":"${a.id}"}' data-felder="ft_${a.id},fl_${a.id}" data-map="typ,leiter">Mieten und umbauen</button></td></tr>`).join('')}</table></div>`;
-  return `<div class="bo-h1">Filialen <small>Phase ${S.phase}: ${PHASEN[S.phase]}</small></div>${liste}${S.phase >= 1 ? neu : ''}`;
+  return `<div class="bo-h1">Filialen <small>Phase ${S.phase}: ${PHASEN[S.phase]}</small></div>${liste}${karteHtml(S, ang)}${S.phase >= 1 ? neu : ''}`;
+}
+function karteHtml(S, ang) {
+  const vb = S.phase >= 3 ? [0, 0, 600, 800] : S.phase >= 2 ? [20, 330, 210, 280] : [112, 382, 42, 56]; const k = vb[3] / 520 / 3.2; // Symbolgröße in Bildschirmpixeln (Karte ist 520 px hoch)
+  const dot = (id, farbe, r, rand, titel) => { const [x, y] = proj(GEO[id]); return `<circle cx="${x}" cy="${y}" r="${r * k * 6}" fill="${farbe}" stroke="${rand}" stroke-width="${1.4 * k * 6}"><title>${esc(titel)}</title></circle>`; };
+  const lab = (id, t, links) => { const [x, y] = proj(GEO[id]); return `<text text-anchor="${links ? 'end' : 'start'}" x="${+x + (links ? -6 : 6) * k * 6}" y="${+y + 3 * k * 6}" font-size="${10 * k * 6}" font-family="Source Sans 3,Segoe UI" font-weight="600" fill="#0b2447" stroke="#fff" stroke-width="${2.5 * k * 6}" paint-order="stroke">${esc(t)}</text>`; };
+  const fl = filialen(S).filter(f => f.status !== 'geschlossen');
+  const belegt = [proj(GEO.siegburg).map(Number)]; // Beschriftungen nicht übereinander setzen
+  const frei = id => { const p = proj(GEO[id]).map(Number); const min = 14 * k * 6; if (belegt.some(q => Math.abs(q[0] - p[0]) < min * 4 && Math.abs(q[1] - p[1]) < min)) return false; belegt.push(p); return true; };
+  return `<div class="bo-card"><h3>Karte <small>blau = Filiale · gelber Ring = Standortangebot · rot = Zentrale Siegburg</small></h3><svg viewBox="${vb.join(' ')}" style="width:100%;height:520px;display:block;background:#e4e6e9;border-radius:6px"><image href="img/de-karte.svg" x="0" y="0" width="600" height="800"/>
+    ${ang.filter(a => GEO[a.id]).map(a => dot(a.id, '#ffffff', 3, '#c99a00', `${a.ort}: Potenzial ${a.potenzial} Kunden`)).join('')}
+    ${fl.filter(f => GEO[f.standort]).map(f => dot(f.standort, f.status === 'umbau' ? '#ffcc00' : '#002b5c', 4, '#ffcc00', `${f.ort}: ${Math.round(f.kunden)} Kunden`) + (frei(f.standort) ? lab(f.standort, f.ort, +proj(GEO[f.standort])[0] <= +proj(GEO.siegburg)[0]) : '')).join('')}
+    ${dot('siegburg', '#d70000', 5, '#ffffff', 'Siegburg (Zentrale)')}${lab('siegburg', 'Siegburg')}</svg></div>`;
 }
 function konzernHtml(S) {
   const z = ziele(S);
   return `<div class="bo-h1">Konzern &amp; Strategie</div><div class="bo-card"><h3>Phase ${z.phase}: ${esc(z.name)}</h3>${z.naechste ? `<p>Ziele für „${esc(z.naechste)}“:</p><ul>${z.ziele.map(x => `<li>${x.ok ? '✅' : '⬜'} ${esc(x.text)} ${x.stand ? `<small class="bo-mu">(${esc(x.stand)})</small>` : ''}</li>`).join('')}</ul>` : '<p>Du hast die letzte Phase erreicht.</p>'}</div>
   ${S.phase >= 1 ? `<div class="bo-card"><h3>Eigenkapital und Eigentümer <small>Du hältst ${(K_(S).anteilEigen * 100).toFixed(1).replace('.', ',')} %</small></h3><p>Mehr Kredite brauchen mehr Eigenkapital (mindestens 12 % der Risikoaktiva). Das Rheinland Family Office würde einsteigen. Aktuelle Bewertung vor Geld: <b>${eur(bewertung(S))}</b>.</p><div class="bo-f"><label>Kapitalerhöhung (€)</label><input data-k="ke_b" placeholder="z. B. 1.000.000"></div><div style="margin-top:8px"><button class="bo-btn pri" data-a="ausbau" data-v="kapital" data-felder="ke_b" data-map="betrag">Kapitalerhöhung durchführen</button></div>${K_(S).runden.length ? `<table class="bo-t" style="margin-top:10px"><tr><th>Datum</th><th class="r">Betrag</th><th class="r">Bewertung vorher</th><th class="r">abgegeben</th></tr>${K_(S).runden.map(x => `<tr><td>${K.datum(x.z)}</td><td class="r">${eur(x.betrag)}</td><td class="r">${eur(x.pre)}</td><td class="r">${String(x.anteil).replace('.', ',')} %</td></tr>`).join('')}</table>` : ''}</div>` : ''}
+  ${require('./konzern.js').html(S)}
   <div class="bo-card"><h3>Prüfungen</h3><table class="bo-t"><tr><th>Jahr</th><th>Status</th><th>Testat</th><th>Feststellungen</th></tr>${A(S).pruefungen.map(p => `<tr><td>${p.jahr}</td><td>${p.status}</td><td>${p.testat ? tagH(p.testat, p.testat === 'uneingeschränkt' ? 'g' : 'r') : '—'}</td><td>${(p.befunde || []).map(b => esc(b[1])).join('<br>') || '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="bo-mu">Die erste Jahresabschlussprüfung (für 2026) beginnt im Februar 2027.</td></tr>'}</table></div>`;
 }
 

@@ -215,7 +215,12 @@ function arbeit(S, m, heute, r) {
       x.zweiteText = sieht ? `${m.v} ${m.n}: Achtung, ${x.fehlerArt === 'falscher_betrag' ? 'der Betrag weicht vom Vertrag ab' : x.fehlerArt === 'doppelt' ? 'die Rechnung haben wir schon bezahlt' : 'das haben wir nie bestellt'}. Bitte reklamieren.` : `${m.v} ${m.n}: sachlich und rechnerisch geprüft.`;
     }
   }
-  if (m.rolle === 'gwb') for (const g of (S.gwg || []).filter(g => g.status === 'offen' && !g.gwb)) g.gwb = { ma: m.id, text: g.verdacht && r.chance(0.4 + m.skill * 0.55) ? 'GwB: Herkunft nicht plausibel (Bargeld in Tüte, keine Belege). Ich empfehle eine Verdachtsmeldung.' : 'GwB: keine Auffälligkeiten erkennbar.' };
+  if (m.rolle === 'gwb') for (const g of (S.gwg || []).filter(g => g.status === 'offen' && !g.gwb)) {
+    const erkannt = g.verdacht && r.chance(0.4 + m.skill * 0.55);
+    g.gwb = { ma: m.id, text: erkannt ? (g.aml ? 'GwB: Muster passt zu Geldwäsche, Kunde konnte die Herkunft nicht belegen. Ich empfehle eine Verdachtsmeldung.' : 'GwB: Herkunft nicht plausibel (Bargeld in Tüte, keine Belege). Ich empfehle eine Verdachtsmeldung.') : 'GwB: keine Auffälligkeiten erkennbar.' };
+    // Monitoring-Alarme, die die/der GwB für harmlos hält, schließt sie/er selbst mit Vermerk. Übersehene echte Fälle fallen erst bei Prüfung oder FIU auf.
+    if (g.aml && !erkannt && r.chance(0.5 + m.skill * 0.45)) { g.status = 'dokumentiert'; g.text = `Vom GwB ${m.v} ${m.n} geprüft und als unauffällig dokumentiert.`; g.durchGwb = true; if (g.verdacht) C.spaeter(S, r.int(60 * 24 * 12, 60 * 24 * 40), 'kunde', { art: 'gwgFolge', gwg: g.id, folge: 'ermittlung' }); }
+  }
   if (m.rolle === 'berater') {
     // eigenständige Kontoeröffnungen für Laufkundschaft (echte Konten, echtes Geld)
     const n = r.chance(0.5 + m.skill * 0.4) ? r.int(1, 2) : 0;

@@ -89,6 +89,7 @@ function termin(S, t) {
     case 'aufsicht': if (d.kpOk) C.mail(S, { von: 'x:bafin', betreff: 'Eingang Ihrer Kapitalplanung', text: 'Sehr geehrter Herr Milovanovic,\n\nIhre Kapitalplanung ist eingegangen. Die Auflage aus dem Erlaubnisbescheid betrachten wir als erfüllt. Wir werden die Planung im Rahmen des laufenden Aufsichtsprozesses auswerten.\n\nMit freundlichen Grüßen\nDr. Martina Reuter', kat: 'Aufsicht' }); else require('./aufsicht.js').termin(S, d); break;
     case 'personal': require('./personal.js').termin(S, d); break;
     case 'ausbau': require('./ausbau.js').termin(S, d); break;
+    case 'konzern': require('./konzern.js').termin(S, d); break;
   }
 }
 

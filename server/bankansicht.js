@@ -60,7 +60,7 @@ function bankos(S, q = {}) {
     case 'meldewesen': out.meldewesen = meldewesen(S); break;
     case 'eigen': out.eigen = EI.ansicht(S); break;
     case 'produkte': out.produkte = produkte(S); out.produkte.markt = { leitzins: S.markt.leitzins, kapital: S.markt.kapital }; break;
-    case 'gwg': out.gwg = (S.gwg || []).slice().reverse().map(g => ({ ...g, name: kname(S, g.kunde), datum: K.datum(g.z) })); break;
+    case 'gwg': out.gwg = (S.gwg || []).slice().reverse().map(g => ({ ...g, name: kname(S, g.kunde), datum: K.datum(g.z) })); out.gwgHinweis = (S.konzern && S.konzern.aml && !(S.team && S.team.gwb) && out.gwg.filter(g => g.status === 'offen').length > 5) ? 'Das Monitoring meldet jeden Monat neue Alarme. Eine/n Geldwäschebeauftragte/n (Personal › Stellenanzeige) bewertet sie vor und schließt Fehlalarme selbst.' : ''; break;
     default: { const extra = require('../sim/ausbau.js').ansicht; if (extra) out.ausbau = extra(S, out.bereich, q); }
   }
   return out;
