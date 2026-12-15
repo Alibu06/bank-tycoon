@@ -17,7 +17,7 @@ test('Website: Vorlage unverändert veröffentlicht -> Beschwerden und Abmahnung
   assert.ok(DG.W(S).stats.length > 30);
   // Korrigierte Seite
   const e = JSON.parse(JSON.stringify(DG.W(S).entwurf));
-  e.seiten[0].bloecke = [{ id: 'h', typ: 'hero', titel: 'Ihre Bank in Siegburg', text: 'Persönlich und digital.', bild: 'siegburg' }, { id: 'p', typ: 'produkte', titel: 'Produkte', auswahl: ['tagesgeld'], zins: 'bankos' }, { id: 'pr', typ: 'preise', stand: '01.01.2026' }];
+  e.seiten[0].bloecke = [{ id: 'h', typ: 'hero', titel: 'Ihre Bank in Siegburg', text: 'Persönlich und digital.', bild: 'abend' }, { id: 'p', typ: 'produkte', titel: 'Produkte', auswahl: ['tagesgeld'], zins: 'bankos' }, { id: 'pr', typ: 'preise', stand: '01.01.2026' }];
   e.seiten[1].bloecke = [{ id: 'k', typ: 'kontakt', adresse: 'Kaiserstraße 12, 53721 Siegburg', tel: '02241 30871-0', mail: 'info@mkb.de' }, { id: 'o', typ: 'oeffnung', zeiten: 'Mo–Fr 9:00–12:30 und 14:00–17:00 Uhr' }];
   e.seiten[2].bloecke = [{ id: 'i', typ: 'impressum', firma: 'Milovanovic Kreditbank AG', anschrift: 'Kaiserstraße 12, 53721 Siegburg', vertreten: 'Aleksandar Milovanovic (Vorstand)', register: 'HRB 17702, Amtsgericht Siegburg', ustid: 'DE 356 118 204', aufsicht: 'BaFin, Graurheindorfer Straße 108, 53117 Bonn', kontakt: '02241 30871-0, info@mkb.de' }, { id: 'd', typ: 'datenschutz', verantwortlich: 'Milovanovic Kreditbank AG', dsb: 'extern', text: 'Wir verarbeiten personenbezogene Daten nur zur Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO). Sie haben das Recht auf Auskunft, Berichtigung und Löschung.' }];
   assert.ok(!A.aktion(S, 'digital', { op: 'web_speichern', entwurf: e }).fehler);

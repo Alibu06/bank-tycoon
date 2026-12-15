@@ -15,10 +15,10 @@ const pz = x => String(x.toFixed(2)).replace('.', ',') + ' %';
 
 // ======================================================================= Website
 const WEB_BS = {
-  hero: { name: 'Titelbild mit Text', felder: [['titel', 'Überschrift'], ['text', 'Text', 'area'], ['bild', 'Bild', 'select', ['buero:Büro (Vorlage)', 'filiale:Filiale Kaiserstraße', 'siegburg:Siegburg mit Michaelsberg', 'beratung:Beratungsgespräch', 'familie:Familie im Garten']], ['knopf', 'Knopftext'], ['ziel', 'Knopf führt zu', 'seite']] },
-  vorteile: { name: 'Drei Vorteile', felder: [['t1', 'Vorteil 1 – Titel'], ['p1', 'Vorteil 1 – Text'], ['t2', 'Vorteil 2 – Titel'], ['p2', 'Vorteil 2 – Text'], ['t3', 'Vorteil 3 – Titel'], ['p3', 'Vorteil 3 – Text']] },
+  hero: { name: 'Titelbild mit Text', felder: [['bild', 'Bild', 'bild'], ['hinweis', 'Kleine Zeile über der Überschrift'], ['titel', 'Überschrift'], ['gold', 'Zweite Zeile (Gold)'], ['text', 'Text', 'area'], ['knopf', 'Knopf 1 – Text'], ['ziel', 'Knopf 1 führt zu', 'seite'], ['knopf2', 'Knopf 2 – Text'], ['ziel2', 'Knopf 2 führt zu', 'seite']] },
+  vorteile: { name: 'Drei Vorteile', felder: [['i1', 'Vorteil 1 – Symbol', 'icon'], ['t1', 'Vorteil 1 – Titel'], ['p1', 'Vorteil 1 – Text', 'area'], ['i2', 'Vorteil 2 – Symbol', 'icon'], ['t2', 'Vorteil 2 – Titel'], ['p2', 'Vorteil 2 – Text', 'area'], ['i3', 'Vorteil 3 – Symbol', 'icon'], ['t3', 'Vorteil 3 – Titel'], ['p3', 'Vorteil 3 – Text', 'area']] },
   text: { name: 'Textabschnitt', felder: [['titel', 'Überschrift'], ['text', 'Text', 'area']] },
-  produkte: { name: 'Produktkacheln mit Konditionen', felder: [['titel', 'Überschrift'], ['auswahl', 'Produkte', 'produkte'], ['zins', 'Zinsangaben', 'select', ['bankos:Automatisch aus BankOS', 'manuell:Von Hand eingeben']], ['manuell', 'Zinsen von Hand (in %)', 'zins']] },
+  produkte: { name: 'Produktkacheln mit Konditionen', felder: [['titel', 'Überschrift'], ['auswahl', 'Produkte', 'produkte'], ['zins', 'Zinsangaben', 'select', ['bankos:Automatisch aus BankOS', 'manuell:Von Hand eingeben']], ['manuell', 'Zinsen von Hand (in %)', 'zins'], ['hervor', 'Hervorgehoben', 'hervor']] },
   rechner: { name: 'Kreditrechner', felder: [['titel', 'Überschrift'], ['produkt', 'Produkt', 'select', ['raten:Privatkredit', 'baufi:Baufinanzierung']], ['beispiel', 'Repräsentatives Beispiel (§ 17 PAngV)', 'area']] },
   oeffnung: { name: 'Öffnungszeiten', felder: [['zeiten', 'Öffnungszeiten', 'area']] },
   kontakt: { name: 'Kontakt', felder: [['adresse', 'Anschrift'], ['tel', 'Telefon'], ['mail', 'E-Mail']] },
@@ -37,7 +37,7 @@ function webVorlage(S) {
   return {
     seo: { titel: 'Startseite', beschreibung: '' }, analytics: 'aus', cookie: 'keins',
     seiten: [
-      { id: 'start', titel: 'Startseite', bloecke: [blk(S, 'hero', { titel: 'Ihr Slogan hier', text: 'Beschreiben Sie hier in wenigen Sätzen, was Ihr Unternehmen besonders macht.', bild: 'buero', knopf: 'Kontakt aufnehmen', ziel: 'kontakt' }), blk(S, 'vorteile', { t1: 'Vorteil 1', p1: 'Kurzer Text zu Ihrem ersten Vorteil.', t2: 'Vorteil 2', p2: 'Kurzer Text zu Ihrem zweiten Vorteil.', t3: 'Vorteil 3', p3: 'Kurzer Text zu Ihrem dritten Vorteil.' }), blk(S, 'text', { titel: 'Über uns', text: 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat.' })] },
+      { id: 'start', titel: 'Startseite', bloecke: [blk(S, 'hero', { titel: 'Ihr Slogan hier', text: 'Beschreiben Sie hier in wenigen Sätzen, was Ihr Unternehmen besonders macht.', bild: 'vorlage', hinweis: '', gold: '', knopf: 'Kontakt aufnehmen', ziel: 'kontakt', knopf2: '', ziel2: '' }), blk(S, 'vorteile', { t1: 'Vorteil 1', p1: 'Kurzer Text zu Ihrem ersten Vorteil.', t2: 'Vorteil 2', p2: 'Kurzer Text zu Ihrem zweiten Vorteil.', t3: 'Vorteil 3', p3: 'Kurzer Text zu Ihrem dritten Vorteil.' }), blk(S, 'text', { titel: 'Über uns', text: 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat.' })] },
       { id: 'kontakt', titel: 'Kontakt', bloecke: [blk(S, 'kontakt', { adresse: '[Straße, PLZ Ort]', tel: '', mail: 'info@mkb.de' }), blk(S, 'oeffnung', { zeiten: 'Mo–Fr 9:00–18:00 Uhr' })] },
       { id: 'impressum', titel: 'Impressum', bloecke: [blk(S, 'impressum', { firma: '[Name des Unternehmens]', anschrift: '[Straße, PLZ Ort]', vertreten: '', aufsichtsrat: '', register: '', ustid: '', aufsicht: '', kontakt: '' })] },
     ],
@@ -52,7 +52,7 @@ function W(S) {
   return d.web;
 }
 function bloecke(cfg) { return (cfg && cfg.seiten || []).flatMap(s => s.bloecke.map(b => ({ ...b, seite: s.id }))); }
-function texte(cfg) { const t = [cfg.seo.titel, cfg.seo.beschreibung]; for (const b of bloecke(cfg)) for (const [k, v] of Object.entries(b)) if (typeof v === 'string' && !['id', 'typ', 'seite', 'bild', 'ziel', 'zins', 'produkt'].includes(k)) t.push(v); return t; }
+function texte(cfg) { const t = [cfg.seo.titel, cfg.seo.beschreibung]; for (const b of bloecke(cfg)) for (const [k, v] of Object.entries(b)) if (typeof v === 'string' && !['id', 'typ', 'seite', 'bild', 'ziel', 'ziel2', 'zins', 'produkt', 'hervor', 'i1', 'i2', 'i3'].includes(k)) t.push(v); return t; }
 
 // Öffnungszeiten der Hauptfiliale: 9–12:30 und 14–17 Uhr
 function oeffnungStimmt(t) { const s = String(t || '').replace(/\s/g, ''); return /0?9(:00)?(Uhr)?[–-]12[:.]30/.test(s) && /14(:00)?(Uhr)?[–-]17(:00)?/.test(s) && !/18(:00)?/.test(s); }

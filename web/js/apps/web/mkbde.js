@@ -10,9 +10,9 @@ export default class Mkbde extends App {
   async aktualisieren() { this.d = await api.get('/api/digital'); this.render(); }
   render() {
     const live = this.d.web.live;
-    if (!live) return this.zeichne(`<div class="mk-park"><img src="img/logos/ionos.png" alt="IONOS"><h1>Hier entsteht in Kürze ein neuer Internetauftritt.</h1><p>Die Domain <b>mkb.de</b> wurde erfolgreich registriert.</p></div>`);
+    if (!live) return this.zeichne(`<div class="mw-park"><img src="img/logos/ionos.png" alt="IONOS"><h1>Hier entsteht in Kürze ein neuer Internetauftritt.</h1><p>Die Domain <b>mkb.de</b> wurde erfolgreich registriert.</p></div>`);
     if (!this.seite || !live.seiten.some(s => s.id === this.seite)) this.seite = live.seiten[0].id;
-    this.zeichne(`<div class="mk-wrap" data-s="w">${seiteHtml(this.d, live, this.seite, {})}${this.cookieZu ? '' : cookieBanner(live.cookie)}</div>`);
+    this.zeichne(`<div class="mw-wrap" data-s="w">${seiteHtml(this.d, live, this.seite, {})}${this.cookieZu ? '' : cookieBanner(live.cookie)}</div>`);
   }
   a_cookieZu() { this.cookieZu = true; this.render(); }
 }
