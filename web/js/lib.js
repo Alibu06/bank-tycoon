@@ -14,9 +14,16 @@ export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
 // Basisklasse: rendert in this.el, behält Eingaben und Scrollpositionen über Neuzeichnen hinweg
 export class App {
-  constructor(shell) { this.shell = shell; this.el = document.createElement('div'); this.el.className = 'app'; this.el.style.cssText = 'display:flex;flex-direction:column;height:100%'; this.daten = null; this.el.addEventListener('click', e => this._klick(e)); this.el.addEventListener('input', e => this.eingabe && this.eingabe(e)); this.el.addEventListener('keydown', e => this.taste && this.taste(e)); this.el.addEventListener('change', e => this.aenderung && this.aenderung(e)); }
-  _klick(e) { const t = e.target.closest('[data-a]'); if (!t || !this.el.contains(t)) return; const fn = this['a_' + t.dataset.a]; if (fn) { e.preventDefault(); fn.call(this, t.dataset.v, t, e); } }
+  constructor(shell) { this.shell = shell; this.el = document.createElement('div'); this.el.className = 'app'; this.el.style.cssText = 'display:flex;flex-direction:column;height:100%'; this.daten = null; this.el.addEventListener('mousedown', e => { this._md = [e.clientX, e.clientY]; }); this.el.addEventListener('click', e => this._klick(e)); this.el.addEventListener('input', e => this.eingabe && this.eingabe(e)); this.el.addEventListener('keydown', e => this.taste && this.taste(e)); this.el.addEventListener('change', e => this.aenderung && this.aenderung(e)); }
+  _klick(e) { if (this._md && Math.hypot(e.clientX - this._md[0], e.clientY - this._md[1]) > 5 && String(window.getSelection() || '').trim()) return; const t = e.target.closest('[data-a]'); if (!t || !this.el.contains(t)) return; const fn = this['a_' + t.dataset.a]; if (fn) { e.preventDefault(); fn.call(this, t.dataset.v, t, e); } }
   zeichne(html) {
+    // Markiert der Spieler gerade Text (zum Kopieren), nicht neu zeichnen, sonst ist die Markierung weg
+    const sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed && sel.rangeCount && this.el.contains(sel.anchorNode) && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))) {
+      this._warte = html; if (!this._selHook) { this._selHook = () => { const s2 = window.getSelection(); if ((!s2 || s2.isCollapsed || !this.el.contains(s2.anchorNode)) && this._warte != null) { const h = this._warte; this._warte = null; this.zeichne(h); } }; document.addEventListener('selectionchange', this._selHook); }
+      return;
+    }
+    this._warte = null;
     const keep = {}; let fokus = null, selS = 0, selE = 0;
     for (const x of this.el.querySelectorAll('[data-k]')) keep[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.isContentEditable ? x.innerHTML : x.value;
     const ae = document.activeElement; if (ae && this.el.contains(ae) && ae.dataset.k) { fokus = ae.dataset.k; try { selS = ae.selectionStart; selE = ae.selectionEnd; } catch { } }
