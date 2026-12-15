@@ -127,7 +127,7 @@ async function nachFiliale(r) {
   const fakten = (e.keys || []).map(k => v.fakten[k] && v.fakten[k].text).filter(Boolean);
   const p = C.buerger(S, v.bid);
   try {
-    const t = await ki.tresen({ person: `${p.v} ${p.n}${p.typ === 'firma' ? ' (' + p.firma + ')' : ''}`, alter: p.alter, art: p.art, stimmung: v.stimmung, anliegen: (v.fakten.anliegen || {}).text || v.typ, frage, fakten, datum: K.datumLang(S.zeit) });
+    const t = await ki.tresen({ person: `${p.v} ${p.n}${p.typ === 'firma' ? ' (' + p.firma + ')' : ''}`, alter: p.alter, art: p.art, stimmung: v.stimmung, anliegen: (v.fakten.anliegen || {}).text || v.typ, frage, fakten, datum: K.datumLang(S.zeit), hintergrund: [v.fakten.familie && v.fakten.familie.text, v.fakten.partner && v.fakten.partner.text].filter(Boolean).join(' ') });
     const zahlen = fakten.join(' ').match(/\d[\d.,:]*/g) || [];
     if (t && t.length > 3 && zahlen.every(z => t.includes(z.replace(/[.,:]$/, '')))) { e.text = t; e.kiFertig = true; }
   } catch (err) { console.error('KI Beratung:', err.message); }

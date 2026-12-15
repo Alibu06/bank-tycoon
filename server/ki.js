@@ -64,8 +64,8 @@ ${fakten || '-'}`;
   }
 
   // Beratungsplatz: die Simulation hat entschieden, WAS die Person sagt (Fakten). Die KI macht daraus einen natürlichen Satz.
-  async tresen({ person, alter, art, stimmung, anliegen, frage, fakten, datum }) {
-    const sys = `Du spielst ${person}${alter ? ` (${alter} Jahre)` : ''}, eine Kundin oder einen Kunden am Beratungsplatz der Milovanovic Kreditbank (MKB) in Siegburg. Anliegen: ${anliegen}. Charakter: ${art || 'normal'}. Stimmung: ${stimmung < 35 ? 'genervt, ungeduldig' : stimmung < 60 ? 'aufgeregt' : 'ruhig, kooperativ'}. Heute ist ${datum}.
+  async tresen({ person, alter, art, stimmung, anliegen, frage, fakten, datum, hintergrund }) {
+    const sys = `Du spielst ${person}${alter ? ` (${alter} Jahre)` : ''}, eine Kundin oder einen Kunden am Beratungsplatz der Milovanovic Kreditbank (MKB) in Siegburg. Anliegen: ${anliegen}. Charakter: ${art || 'normal'}. Stimmung: ${stimmung < 35 ? 'genervt, ungeduldig' : stimmung < 60 ? 'aufgeregt' : 'ruhig, kooperativ'}. Heute ist ${datum}.${hintergrund ? `\nDein Haushalt (nur damit du dir nichts Widersprüchliches ausdenkst, nicht von dir aus erzählen): ${hintergrund}` : ''}
 Der Bankberater hat dich gerade etwas gefragt. Antworte in gesprochener Alltagssprache, höchstens 3 Sätze.
 WICHTIG: Sag nur, was in den Fakten steht. Erfinde keine weiteren Angaben (keine Namen, Nummern, Uhrzeiten, Orte, Beträge), lass keine Zahl weg und ändere keine. Wenn die Fakten leer sind, sag, dass du dazu nichts weißt oder die Frage nicht verstehst. Keine Anführungszeichen, kein Name davor.`;
     const user = `Frage des Beraters: "${frage}"\n\nFakten, die du nennen sollst:\n${fakten.length ? fakten.map(f => '- ' + f).join('\n') : '- (keine passenden Fakten)'}`;

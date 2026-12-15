@@ -82,12 +82,26 @@ function neueFirma(S, o = {}) {
 // Wahre jährliche Ausfallwahrscheinlichkeit einer Person/Firma für eine neue Rate
 function wahrePD(S, p, rate = 0) {
   if (p.typ === 'firma') { const dienst = rate * 12; const dscr = (p.gewinn + p.umsatz * 0.02) / Math.max(1, dienst + p.schulden * 0.12); return clamp(0.006 + (1 - p.moral) * 0.08 + (dscr < 1.2 ? 0.08 : dscr < 2 ? 0.02 : 0) + (p.fake ? 0.35 : 0), 0.002, 0.6); }
-  const frei = p.netto - p.miete - p.lebenshaltung - p.schulden - rate;
-  const quote = frei / Math.max(1, p.netto);
+  // Mitantragsteller/in: dann haftet das zweite Einkommen mit
+  const q = p.mitAntrag && p.partnerId ? (S.buerger || []).find(x => x.id === p.partnerId) : null; const netto = p.netto + (q ? q.netto : 0);
+  const frei = netto - p.miete - p.lebenshaltung - p.schulden - rate;
+  const quote = frei / Math.max(1, netto);
   let pd = 0.004 + (1 - p.moral) * 0.07 + (quote < 0 ? 0.22 : quote < 0.08 ? 0.08 : quote < 0.15 ? 0.03 : 0) + (1 - p.agSicher) * 0.03;
   if (p.fake) pd += 0.35;
   return clamp(pd, 0.002, 0.7);
 }
+// Partner/in im selben Haushalt (eigene Person mit Beruf und Einkommen, gleiche Anschrift)
+function partner(S, p, o = {}) {
+  if (p.partnerId) return S.buerger.find(x => x.id === p.partnerId) || null;
+  if (p.typ !== 'privat' || p.partnerGeprueft) return null;
+  const r = C.R(S); p.partnerGeprueft = true;
+  if (!o.erzwingen && !(p.haushalt >= 2 && r.chance(0.78))) return null;
+  if (p.haushalt < 2) { p.haushalt = 2; p.lebenshaltung = 520 + 260; }
+  const g = r.chance(0.92) ? (p.g === 'w' ? 'm' : 'w') : p.g;
+  const verh = r.chance(0.6);
+  const q = neuePerson(S, { g, n: verh && r.chance(0.8) ? p.n : undefined, alter: Math.max(20, p.alter + r.int(-6, 6)), wahr: { strasse: p.strasse, plz: p.plz, ort: p.ort, stadtteil: p.stadtteil, haushalt: p.haushalt, miete: p.miete, lebenshaltung: p.lebenshaltung, schulden: 0, hausbank: p.hausbank, partnerId: p.id, partnerGeprueft: true, verheiratet: verh } });
+  p.partnerId = q.id; p.verheiratet = verh; return q;
+}
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-module.exports = { neuePerson, neueFirma, wahrePD, brutto2netto, BERUFE, FIRMEN };
+module.exports = { neuePerson, neueFirma, wahrePD, partner, brutto2netto, BERUFE, FIRMEN };

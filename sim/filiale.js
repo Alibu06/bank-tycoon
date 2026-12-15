@@ -10,12 +10,27 @@ const M = require('./markt.js');
 const OEFFNUNG = [[9 * 60, 12 * 60 + 30], [14 * 60, 17 * 60]];
 const FRAGEN = {
   anliegen: 'Was kann ich für Sie tun?', person: 'Darf ich Ihren Ausweis sehen?', beruf: 'Was machen Sie beruflich, und seit wann?', einkommen: 'Wie hoch ist Ihr Nettoeinkommen im Monat?',
-  wohnen: 'Wohnen Sie zur Miete? Wie hoch ist die Warmmiete?', familie: 'Wie viele Personen leben in Ihrem Haushalt?', kredite: 'Haben Sie laufende Kredite oder Ratenzahlungen?',
+  wohnen: 'Wohnen Sie zur Miete? Wie hoch ist die Warmmiete?', familie: 'Wie viele Personen leben in Ihrem Haushalt?', partner: 'Leben Sie mit jemandem zusammen? Wer ist das?', p_beruf: 'Was macht Ihr Partner bzw. Ihre Partnerin beruflich?', p_einkommen: 'Wie viel verdient Ihr Partner bzw. Ihre Partnerin netto?', kredite: 'Haben Sie laufende Kredite oder Ratenzahlungen?',
   zweck: 'Wofür brauchen Sie das Geld?', betrag: 'Um welchen Betrag geht es?', laufzeit: 'An welche Laufzeit oder Rate haben Sie gedacht?', sicherheit: 'Welche Sicherheiten oder welches Eigenkapital bringen Sie mit?',
   herkunft: 'Woher stammt das Geld?', vergleich: 'Haben Sie schon Angebote anderer Banken?', firma: 'Wie laufen die Geschäfte (Umsatz, Gewinn)?',
 };
-const WORTE = { anliegen: ['anliegen', 'was kann ich', 'helfen'], person: ['ausweis', 'name', 'geburt', 'adresse', 'wohnhaft'], beruf: ['beruf', 'arbeit', 'arbeitgeber', 'job', 'seit wann', 'tätig'], einkommen: ['netto', 'einkommen', 'verdien', 'gehalt', 'rente'], wohnen: ['miete', 'wohn', 'eigentum'], familie: ['haushalt', 'kinder', 'familie', 'verheiratet', 'personen'], kredite: ['kredit', 'raten', 'schulden', 'finanzierung', 'leasing', 'verbindlich'], zweck: ['wofür', 'zweck', 'verwend', 'brauchen sie'], betrag: ['betrag', 'wie viel', 'wieviel', 'höhe', 'summe'], laufzeit: ['laufzeit', 'rate', 'monatlich', 'jahre'], sicherheit: ['sicherheit', 'eigenkapital', 'grundschuld', 'bürg'], herkunft: ['herkunft', 'woher', 'stammt', 'quelle'], vergleich: ['angebot', 'andere bank', 'vergleich', 'konkurrenz', 'sparkasse'], firma: ['umsatz', 'gewinn', 'geschäft', 'firma', 'betrieb', 'bwa'] };
+const WORTE = { anliegen: ['anliegen', 'was kann ich', 'helfen'], person: ['ausweis', 'name', 'geburt', 'adresse', 'wohnhaft'], beruf: ['beruf', 'arbeit', 'arbeitgeber', 'job', 'seit wann', 'tätig'], einkommen: ['netto', 'einkommen', 'verdien', 'gehalt', 'rente'], wohnen: ['miete', 'wohn', 'eigentum'], familie: ['haushalt', 'kinder', 'familie', 'verheiratet', 'personen'], kredite: ['kredit', 'raten', 'schulden', 'finanzierung', 'leasing', 'verbindlich'], zweck: ['wofür', 'zweck', 'verwend', 'brauchen sie'], betrag: ['betrag', 'wie viel', 'wieviel', 'höhe', 'summe'], laufzeit: ['laufzeit', ' rate', 'monatlich', 'jahre'], sicherheit: ['sicherheit', 'eigenkapital', 'grundschuld', 'bürg'], herkunft: ['herkunft', 'woher', 'stammt', 'quelle'], vergleich: ['angebot', 'andere bank', 'vergleich', 'konkurrenz', 'sparkasse'], firma: ['umsatz', 'gewinn', 'geschäft', 'firma', 'betrieb', 'bwa'] };
 const zuordnen = text => { const t = String(text || '').toLowerCase(); return Object.entries(WORTE).filter(([, w]) => w.some(x => t.includes(x))).map(([k]) => k); };
+// Fragen nach dem Partner / der Partnerin („Wie viel verdient Ihre Frau?“) gehen an die Angaben zur zweiten Person
+const PARTNERW = /partner|lebensgef|ehefrau|ehemann|ehepartner|gatt(e|in)|freundin|\bfreund\b|verlobt|verheiratet|ihre frau|ihr mann|ihrer frau|ihrem mann|ihres mannes|wer ist wir|wer ist „wir|mit wem|mitantrag|zweite[rn]? (person|einkommen|verdiener)/i;
+// Satzteile einzeln deuten: „Was machen Sie beruflich, und wie viel verdient Ihre Partnerin?“ = Beruf + Netto Partnerin
+const teile = text => String(text || '').split(/[.?!;\n]+|,\s*|\s+(?:und|sowie|außerdem)\s+/i).map(x => x.trim()).filter(Boolean);
+function deuten(text) { const out = []; for (const t of teile(text)) for (const k of deutenTeil(t)) if (!out.includes(k)) out.push(k); return out; }
+function deutenTeil(text) {
+  const t = String(text || '').toLowerCase(); let keys = zuordnen(t);
+  if (/abrechnung|kontoauszü|kontoauszug|nachweis/.test(t)) keys = keys.filter(k => k !== 'einkommen'); // Unterlagen anfordern ist keine Frage nach dem Netto
+  if (keys.length > 1 && keys.includes('betrag') && !/betrag|höhe|summe|kreditsumme/.test(t)) keys = keys.filter(k => k !== 'betrag');
+  if (PARTNERW.test(t)) {
+    keys = keys.map(k => k === 'einkommen' ? 'p_einkommen' : k === 'beruf' ? 'p_beruf' : k).filter(k => k !== 'familie' && k !== 'person');
+    if (!keys.some(k => k.startsWith('p_'))) keys.unshift('partner');
+  }
+  return [...new Set(keys)];
+}
 const eur = x => Math.round(x).toLocaleString('de-DE') + ' €';
 
 function F(S) { return S.filiale || (S.filiale = { warte: [], aktuell: null, liste: [] }); }
@@ -31,10 +46,19 @@ function tagPlanen(S, heute) {
   if (kunden.length && !(ph >= 1 && S.team && S.team.service)) typen.push(['service', Math.min(4, kunden.length / 6)]); // Service-Anliegen übernimmt sonst das Team (personal.js)
   for (let i = 0; i < n; i++) {
     const [a, b] = r.pick(OEFFNUNG); const z = heute + r.int(a, b - 15);
-    C.um(S, z, 'filiale', { neu: r.weighted(typen) });
+    const typ = r.weighted(typen);
+    // Kreditanfragen kommen oft erst schriftlich (Mail), die Prüfung läuft dann über Rückfragen per Mail
+    if (['kredit', 'baufi', 'firma'].includes(typ) && r.chance(typ === 'baufi' ? 0.55 : 0.35)) C.um(S, heute + r.int(7 * 60, 21 * 60), 'filiale', { post: typ });
+    else C.um(S, z, 'filiale', { neu: typ });
   }
 }
-function termin(S, d) { if (d.neu) ankunft(S, d.neu, d); }
+function termin(S, d) {
+  if (d.neu) ankunft(S, d.neu, d);
+  if (d.post) anfrageSchriftlich(S, d.post, d);
+  if (d.antwort) mailAntwortSenden(S, d);
+  if (d.wieder) wiederkommen(S, d.wieder);
+  if (d.nachhaken) nachhaken(S, d.nachhaken);
+}
 
 function ankunft(S, typ, o = {}) {
   const r = C.R(S); const f = F(S);
@@ -52,6 +76,88 @@ function ankunft(S, typ, o = {}) {
   return v;
 }
 
+// ---------- Schriftliche Anfrage: Kundin/Kunde schreibt erst eine Mail, du fragst per Mail nach
+const TITEL = { kredit: 'Anfrage Privatkredit', baufi: 'Anfrage Baufinanzierung', firma: 'Finanzierungsanfrage' };
+function anfrageSchriftlich(S, typ) {
+  const r = C.R(S); const f = F(S);
+  const p = typ === 'firma' ? W.neueFirma(S) : W.neuePerson(S, typ === 'baufi' ? { alter: r.int(28, 52) } : {}); if (!p) return null;
+  const v = { id: C.nid(S), bid: p.id, typ, sub: null, z: S.zeit, status: 'schriftlich', kanal: 'mail', geduld: 0, dialog: [], fakten: {}, uebergeben: [], fragen: [], stimmung: 60, wunsch: {} };
+  bauen(S, v, p, r); f.liste.push(v); if (f.liste.length > 400) f.liste.splice(0, f.liste.length - 400);
+  const nenne = ['anliegen', 'betrag']; if (typ !== 'kredit' || r.chance(0.5)) nenne.push('laufzeit');
+  for (const k of nenne) if (v.fakten[k]) { v.fakten[k].bekannt = true; v.fragen.push(k); }
+  const anh = []; if (typ === 'baufi' && v.hat.includes('expose') && r.chance(0.6)) anh.push('expose');
+  const ids = uebergeben(S, v, anh);
+  const anrede = r.chance(0.7) ? 'Sehr geehrte Damen und Herren,' : 'Hallo,';
+  const tel = p.tel ? `\nTel. ${p.tel}` : '';
+  const text = `${anrede}\n\n${nenne.map(k => v.fakten[k].text).join(' ')}\n\n${r.pick(['Was brauchen Sie dafür von mir?', 'Können Sie mir sagen, ob das bei Ihnen möglich ist und welche Unterlagen Sie brauchen?', 'Ich freue mich auf ein Angebot.', 'Wie geht es jetzt weiter?'])}${anh.length ? '\n\nDas Exposé hänge ich schon mal an.' : ''}\n\nMit freundlichen Grüßen\n${p.typ === 'firma' ? `${p.v} ${p.n}\n${p.firma}` : `${p.v} ${p.n}`}${tel}`;
+  const m = C.mail(S, { von: 'b:' + p.id, betreff: `${TITEL[typ]}${v.wunsch.objekt ? ' – ' + v.wunsch.objekt.replace(/^(eine|ein) /, '') : ''}`, text, kat: 'Kunden', ...anhaenge(ids) });
+  v.mail = m && m.id;
+  C.um(S, K.inDiensttagen(S.zeit, 3) + 10 * 60, 'filiale', { nachhaken: v.id });
+  return v;
+}
+// Letzte Anfrage/Beratung dieser Person, auf die sich eine Mail beziehen kann (30 Tage)
+function vorgangVon(S, bid) { return F(S).liste.slice().reverse().find(v => v.bid === bid && v.typ !== 'service' && S.zeit - v.z < 30 * K.TAG && v.status !== 'gegangen' && v.status !== 'verloren'); }
+
+const DOCW = { ausweis: /ausweis|reisepass|legitimation/, gehalt: /gehalt|lohnabrechnung|lohnzettel|verdienstbescheinigung|abrechnung|einkommensnachweis|rentenbescheid/, kontoauszug: /kontoauszug|auszüge|kontoumsätze|umsatzliste/, expose: /expos|grundbuch|objektunterlagen|kaufvertrag|flurkarte|wohnfläche/, bwa: /\bbwa\b|betriebswirtschaftliche/, jahresabschluss: /jahresabschluss|bilanz/ };
+// Du schreibst der Person (Mail): sie beantwortet erkannte Fragen und schickt angeforderte Unterlagen – ein paar Stunden später
+function mailEingang(S, ev) {
+  if (ev.typ !== 'mail_an' || !String(ev.an || '').startsWith('b:') || ev.cc) return;
+  const v = vorgangVon(S, +String(ev.an).slice(2)); if (!v) return;
+  const r = C.R(S); v.letzteMail = S.zeit;
+  const min = K.minDesTages(S.zeit); const spaet = min > 19 * 60 || min < 7 * 60;
+  C.spaeter(S, spaet ? r.int(10 * 60, 14 * 60) : r.int(40, 300), 'filiale', { antwort: v.id, text: String(ev.text || '').slice(0, 4000), betreff: ev.betreff || '' });
+}
+function mailAntwortSenden(S, d) {
+  const v = besuch(S, d.antwort); if (!v) return; const p = C.buerger(S, v.bid); const r = C.R(S);
+  const q = p.partnerId ? C.buerger(S, p.partnerId) : null;
+  const roh = String(d.text).replace(/\n>.*$/s, '');
+  const keys = deuten(roh), docs = []; let vorher = [];
+  for (const satz of teile(roh)) {
+    const t = satz.toLowerCase(); const partner = PARTNERW.test(t); const hier = [];
+    for (const [doc, rx] of Object.entries(DOCW)) if (rx.test(t)) hier.push(doc === 'gehalt' && partner ? 'gehalt2' : doc);
+    if (!hier.length && partner && vorher.includes('gehalt')) hier.push('gehalt2'); // „… Gehaltsabrechnungen von Ihnen und Ihrer Partnerin“
+    if (/\bbeide|von ihnen beiden/.test(t) && hier.includes('gehalt2')) hier.push('gehalt');
+    for (const x of hier) if (!docs.includes(x)) docs.push(x);
+    vorher = hier.length ? hier : vorher;
+  }
+  const termin = /termin|vorbeikommen|vorbei kommen|in die filiale|persönlich|zu uns kommen|zu mir kommen/i.test(d.text);
+  const ant = [];
+  for (const k of keys) { const f = v.fakten[k]; if (k === 'person' && docs.includes('ausweis')) continue; if (f && !(k === 'anliegen' && f.bekannt)) { f.bekannt = true; if (!v.fragen.includes(k)) v.fragen.push(k); ant.push(f.text.replace(/^Bitte schön\. |^Hier, bitte\. /, '')); } }
+  const geben = [], schon = [], nicht = [];
+  for (const doc of docs) {
+    if (v.uebergeben.includes(doc)) { schon.push(doc); continue; }
+    const passt = doc === 'gehalt' ? p.typ === 'privat' && (p.brutto || p.fake) : doc === 'gehalt2' ? q && q.brutto : doc === 'expose' ? v.typ === 'baufi' : ['bwa', 'jahresabschluss'].includes(doc) ? p.typ === 'firma' : true;
+    if (passt) geben.push(doc); else nicht.push(doc);
+  }
+  const ids = uebergeben(S, v, geben);
+  const absatz = [];
+  if (ant.length) absatz.push(ant.join(' '));
+  if (geben.length) absatz.push(`Anbei wie gewünscht: ${geben.map(x => BELEGNAME[x]).join(', ')}.`);
+  if (schon.length) absatz.push(`${schon.map(x => BELEGNAME[x]).join(' und ')} ${schon.length === 1 ? 'hatte' : 'hatte'} ich Ihnen schon gegeben.`);
+  for (const x of nicht) absatz.push(x === 'gehalt2' ? (q ? `${q.v} ist in Rente, Gehaltsabrechnungen gibt es da keine.` : 'Ich habe keinen Partner, da gibt es keine zweiten Gehaltsabrechnungen.') : x === 'gehalt' ? (p.typ === 'firma' ? 'Gehaltsabrechnungen habe ich als Inhaber nicht, dafür gibt es die BWA.' : 'Ich bin in Rente, Gehaltsabrechnungen habe ich nicht.') : `Mit „${BELEGNAME[x]}“ kann ich in meinem Fall nichts anfangen.`);
+  if (termin) { const z = K.naechsterDiensttag(S.zeit) + r.pick([9 * 60 + 30, 10 * 60 + 15, 11 * 60, 14 * 60 + 30, 15 * 60 + 30]); absatz.push(`Gern komme ich vorbei, am ${K.WT_LANG[K.wochentag(z)]}, ${K.datum(z)} um ${K.uhr(z)} Uhr bin ich bei Ihnen in der Filiale.`); C.um(S, z, 'filiale', { wieder: v.id }); }
+  if (!absatz.length) absatz.push(r.pick(['Ich verstehe leider nicht ganz, was Sie noch von mir brauchen. Können Sie mir das genauer schreiben?', 'Was genau benötigen Sie denn noch von mir?']));
+  const gruss = p.typ === 'firma' ? `${p.v} ${p.n}\n${p.firma}` : `${p.v} ${p.n}`;
+  const betreff = 'AW: ' + String(d.betreff || TITEL[v.typ] || 'Ihre Nachricht').replace(/^(AW: |RE: |WG: )+/i, '');
+  C.mail(S, { von: 'b:' + p.id, betreff, text: `Guten Tag Herr Milovanovic,\n\n${absatz.join('\n\n')}\n\nViele Grüße\n${gruss}`, kat: 'Kunden', ...anhaenge(ids) });
+}
+function wiederkommen(S, id) {
+  const v = besuch(S, id); if (!v || v.status === 'gespraech') return; const f = F(S); const p = C.buerger(S, v.bid);
+  v.status = 'wartet'; v.z = S.zeit; v.geduld = C.R(S).int(20, 40); v.kanal = 'termin'; if (!f.warte.includes(v.id)) f.warte.push(v.id);
+  v.dialog.push({ von: v.bid, text: `Guten Tag, ${p.n}. Wir hatten geschrieben – ich habe heute einen Termin bei Ihnen.` });
+  const echtzeitGesetzt = S.tempo > 1 / 60 + 1e-9; if (echtzeitGesetzt) S.tempo = 1 / 60;
+  C.toast(S, 'filiale', 'Termin in der Filiale', `${p.v} ${p.n} ist zum vereinbarten Termin da.${echtzeitGesetzt ? ' Die Uhr läuft jetzt in Echtzeit.' : ''}`, { besuch: v.id });
+}
+// Keine Reaktion auf eine schriftliche Anfrage: erst Nachfrage, dann ist die Person weg
+function nachhaken(S, id) {
+  const v = besuch(S, id); if (!v || v.status !== 'schriftlich') return; const p = C.buerger(S, v.bid);
+  if ((S.antraege || []).some(a => a.kunde === v.bid)) return;
+  if (!v.letzteMail && !v.erinnert) { v.erinnert = true; C.mail(S, { von: 'b:' + p.id, betreff: 'Nachfrage: ' + TITEL[v.typ], text: `Guten Tag,\n\nich hatte Ihnen vor ein paar Tagen wegen einer Finanzierung geschrieben und noch nichts gehört. Ist meine Mail angekommen?\n\nViele Grüße\n${p.v} ${p.n}`, kat: 'Kunden' }); C.um(S, K.inDiensttagen(S.zeit, 3) + 10 * 60, 'filiale', { nachhaken: v.id }); return; }
+  if (v.letzteMail && S.zeit - v.letzteMail < 4 * K.TAG) { C.um(S, K.inDiensttagen(S.zeit, 4) + 10 * 60, 'filiale', { nachhaken: v.id }); return; }
+  v.status = 'verloren'; C.wert(S, { kunden: -1.2, ruf: -0.3 }, 'Schriftliche Kreditanfrage nicht weiterverfolgt');
+  C.mail(S, { von: 'b:' + p.id, betreff: 'AW: ' + TITEL[v.typ], text: `Guten Tag,\n\nda ich von Ihnen nichts mehr gehört habe, habe ich mich anderweitig entschieden.\n\nGruß\n${p.v} ${p.n}`, kat: 'Kunden' });
+}
+
 function bauen(S, v, p, r) {
   const fk = (k, text) => { v.fakten[k] = { text, bekannt: false }; };
   const docs = ['ausweis'];
@@ -60,7 +166,17 @@ function bauen(S, v, p, r) {
   if (p.typ === 'privat') {
     fk('beruf', p.brutto ? `Ich bin ${p.beruf} bei ${p.ag}, ${p.seit ? 'seit ' + p.seit + ' Jahren' : 'seit ein paar Monaten'}${p.seit < 1 ? ', noch in der Probezeit' : ''}.` : 'Ich bin in Rente.');
     fk('wohnen', p.miete ? `Zur Miete, warm ${eur(p.miete)}.` : 'Wir wohnen im eigenen Haus, das ist abbezahlt.');
-    fk('familie', p.haushalt === 1 ? 'Ich lebe allein.' : `Wir sind ${p.haushalt} Personen im Haushalt.`);
+    const q = W.partner(S, p, { erzwingen: v.typ === 'baufi' && r.chance(0.8) });
+    fk('familie', p.haushalt === 1 ? 'Ich lebe allein.' : `Wir sind ${p.haushalt} Personen im Haushalt${q ? `, ${q.g === 'w' ? 'meine' : 'mein'} ${q.g === 'w' ? (p.verheiratet ? 'Frau' : 'Partnerin') : (p.verheiratet ? 'Mann' : 'Partner')} und ich${p.haushalt > 2 ? ' und ' + (p.haushalt === 3 ? 'unser Kind' : (p.haushalt - 2) + ' Kinder') : ''}` : ''}.`);
+    if (q) {
+      const rolle = q.g === 'w' ? (p.verheiratet ? 'Frau' : 'Partnerin') : (p.verheiratet ? 'Mann' : 'Partner'); const pr = q.g === 'w' ? 'Sie' : 'Er';
+      fk('partner', `${q.g === 'w' ? 'Meine' : 'Mein'} ${rolle} ${q.v}${q.n !== p.n ? ' ' + q.n : ''} und ich${p.verheiratet ? ' – wir sind verheiratet' : ' – wir leben zusammen, verheiratet sind wir nicht'}.`);
+      fk('p_beruf', q.brutto ? `${pr} ist ${q.beruf} bei ${q.ag}, ${q.seit ? 'seit ' + q.seit + ' Jahren' : 'seit ein paar Monaten'}.` : `${pr} ist schon in Rente.`);
+      fk('p_einkommen', q.brutto ? `${q.v} bekommt netto etwa ${eur(q.netto)} im Monat.` : `${q.v} hat ${eur(q.netto)} Rente im Monat.`);
+    } else {
+      const t = p.haushalt === 1 ? 'Ich bin Single, ich lebe allein.' : 'Ich bin alleinerziehend, einen Partner gibt es bei uns nicht.';
+      fk('partner', t); fk('p_beruf', t); fk('p_einkommen', t);
+    }
   }
   // Betrug: jemand, der mehr verdient, als er verdient
   const betrug = ['kredit', 'baufi'].includes(v.typ) && r.chance(0.16);
@@ -91,15 +207,15 @@ function bauen(S, v, p, r) {
       const betrag = Math.round(r.int(zw[1], zw[2]) / 500) * 500; const lz = r.pick([36, 48, 60, 72, 84]);
       fk('anliegen', `Ich bräuchte einen Kredit, ${zw[0] === 'Auto' ? 'für ein Auto' : 'für ' + zw[0]}.`); fk('zweck', `Für ${zw[0]}.`); fk('betrag', `${eur(betrag)}.`); fk('laufzeit', `${lz / 12} Jahre ungefähr, die Rate sollte nicht zu hoch sein.`);
       fk('vergleich', `Bei der TARGOBANK hätte ich ${M.konkurrenzZins(S, 'targo', 'raten').toFixed(2).replace('.', ',')} % bekommen.`);
-      docs.push('gehalt', 'kontoauszug'); v.wunsch = { produkt: 'raten', betrag, lz, maxZins: M.konkurrenzZins(S, 'targo', 'raten') + 0.3 }; break;
+      docs.push('gehalt', 'kontoauszug'); if (p.partnerId && C.buerger(S, p.partnerId).brutto) docs.push('gehalt2'); v.wunsch = { produkt: 'raten', betrag, lz, maxZins: M.konkurrenzZins(S, 'targo', 'raten') + 0.3 }; break;
     }
     case 'baufi': {
       const kp = Math.round(r.int(240, 620) / 5) * 5000; const ek = Math.round(kp * (0.08 + r() * 0.3) / 1000) * 1000; const betrag = Math.round((kp * 1.1 - ek) / 1000) * 1000;
       const objekt = r.pick(['eine Doppelhaushälfte in Siegburg-Kaldauen', 'eine Eigentumswohnung in Siegburg-Deichhaus', 'ein Reihenhaus in Hennef', 'ein älteres Einfamilienhaus in Lohmar', 'eine Wohnung in der Siegburger Innenstadt']);
-      fk('anliegen', `Wir wollen ${objekt} kaufen und brauchen eine Finanzierung.`); fk('betrag', `Kaufpreis ${eur(kp)}, finanzieren müssten wir etwa ${eur(betrag)} mit Nebenkosten.`);
-      fk('sicherheit', `Eigenkapital haben wir ${eur(ek)}. Die Bank bekommt natürlich die Grundschuld.`); fk('laufzeit', 'Zinsbindung zehn Jahre, Rate höchstens so wie jetzt die Miete plus ein bisschen.'); fk('zweck', `Kauf: ${objekt}.`);
+      const wir = !!p.partnerId; fk('anliegen', `${wir ? 'Wir wollen' : 'Ich will'} ${objekt} kaufen und brauche${wir ? 'n' : ''} eine Finanzierung.`); fk('betrag', `Kaufpreis ${eur(kp)}, finanzieren müsste${wir ? 'n wir' : ' ich'} etwa ${eur(betrag)} mit Nebenkosten.`);
+      fk('sicherheit', `Eigenkapital ${wir ? 'haben wir' : 'habe ich'} ${eur(ek)}. Die Bank bekommt natürlich die Grundschuld.`); fk('laufzeit', 'Zinsbindung zehn Jahre, Rate höchstens so wie jetzt die Miete plus ein bisschen.'); fk('zweck', `Kauf: ${objekt}.`);
       fk('vergleich', `Die Sparkasse hat uns ${M.konkurrenzZins(S, 'ksk', 'baufi').toFixed(2).replace('.', ',')} % angeboten.`);
-      docs.push('gehalt', 'kontoauszug', 'expose'); v.wunsch = { produkt: 'baufi', betrag, kp, ek, lz: 300, maxZins: M.konkurrenzZins(S, 'ksk', 'baufi') + 0.15, objekt }; p.objektWert = Math.round(kp * (0.85 + r() * 0.25)); break;
+      docs.push('gehalt', 'kontoauszug', 'expose'); if (p.partnerId && C.buerger(S, p.partnerId).brutto) docs.push('gehalt2'); v.wunsch = { produkt: 'baufi', betrag, kp, ek, lz: 300, maxZins: M.konkurrenzZins(S, 'ksk', 'baufi') + 0.15, objekt }; p.objektWert = Math.round(kp * (0.85 + r() * 0.25)); break;
     }
     case 'firma': {
       const zw = r.pick([['einen neuen Ofen und die Ladeneinrichtung', 40000, 120000], ['zwei neue Firmenfahrzeuge', 50000, 110000], ['Vorfinanzierung eines großen Auftrags', 30000, 150000], ['eine neue Maschine', 60000, 220000]]);
@@ -132,7 +248,7 @@ function ansprechen(S, { id }) {
 }
 function fragen(S, { frage, text }) {
   const v = besuch(S, F(S).aktuell); if (!v) return { fehler: 'Kein Gespräch.' };
-  const keys = frage ? [frage] : zuordnen(text);
+  const keys = frage ? [frage] : deuten(text);
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
   const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : 'Wie meinen Sie das?', keys, ki: !ant.length };
@@ -148,12 +264,14 @@ function unterlagenAnfordern(S, { liste }) {
   if (fehlt.length) { v.nachreichen = fehlt; C.spaeter(S, C.R(S).int(60 * 18, 60 * 50), 'filiale', { nachreichen: v.id }); }
   return { ok: true };
 }
-const BELEGNAME = { ausweis: 'Personalausweis', gehalt: 'Gehaltsabrechnungen (3 Monate)', kontoauszug: 'Kontoauszüge (3 Monate)', expose: 'Exposé und Grundbuchauszug', bwa: 'aktuelle BWA', jahresabschluss: 'Jahresabschluss', bareinzahlung: 'Bargeld (Einzahlung)' };
-function uebergeben(S, v, liste) { const ids = {}; for (const d of liste) if (!v.uebergeben.includes(d)) { v.uebergeben.push(d); const b = require('./belege.js').erzeugen(S, v, d); const l = [].concat(b || []); if (l.length) ids[d] = l[0].id; } return ids; }
+const BELEGNAME = { ausweis: 'Personalausweis', gehalt: 'Gehaltsabrechnungen (3 Monate)', gehalt2: 'Gehaltsabrechnungen Partner/in (3 Monate)', kontoauszug: 'Kontoauszüge (3 Monate)', expose: 'Exposé und Grundbuchauszug', bwa: 'aktuelle BWA', jahresabschluss: 'Jahresabschluss', bareinzahlung: 'Bargeld (Einzahlung)' };
+function uebergeben(S, v, liste) { const ids = {}; Object.defineProperty(ids, 'alle', { value: [], enumerable: false }); for (const d of liste) if (!v.uebergeben.includes(d)) { v.uebergeben.push(d); const b = require('./belege.js').erzeugen(S, v, d); const l = [].concat(b || []); if (l.length) ids[d] = l[0].id; for (const x of l) ids.alle.push(x); } return ids; }
+// Mail-Anhänge: jede Unterlage als eigenes PDF
+const anhaenge = ids => ({ anh: ids.alle.map(b => b.titel.replace(/[\\/:*?"<>|]/g, '-') + '.pdf'), anhBeleg: ids.alle.map(b => b.id) });
 function nachreichen(S, v) {
   const p = C.buerger(S, v.bid); if (!v.nachreichen || !v.nachreichen.length) return;
   const ids = uebergeben(S, v, v.nachreichen);
-  C.mail(S, { von: 'b:' + v.bid, betreff: 'Unterlagen', text: `Guten Tag Herr Milovanovic,\n\nwie besprochen hier die fehlenden Unterlagen: ${v.nachreichen.map(d => BELEGNAME[d]).join(', ')}.\n\nViele Grüße\n${p.v} ${p.n}`, anh: v.nachreichen.map(d => BELEGNAME[d] + '.pdf'), anhBeleg: v.nachreichen.map(d => ids[d] || null) });
+  C.mail(S, { von: 'b:' + v.bid, betreff: 'Unterlagen', text: `Guten Tag Herr Milovanovic,\n\nwie besprochen hier die fehlenden Unterlagen: ${v.nachreichen.map(d => BELEGNAME[d]).join(', ')}.\n\nViele Grüße\n${p.v} ${p.n}`, ...anhaenge(ids) });
   v.nachreichen = [];
 }
 
@@ -183,7 +301,8 @@ function tick(S) {
 function ansicht(S) {
   const f = F(S); const B = require('./bank.js');
   const z = v => { const p = C.buerger(S, v.bid); return { ...v, person: p.typ === 'firma' ? `${p.v} ${p.n} (${p.firma})` : (v.fragen.includes('person') || v.uebergeben.includes('ausweis') || p.kunde ? `${p.v} ${p.n}` : (p.g === 'w' ? 'Kundin' : 'Kunde') + `, ca. ${Math.round(p.alter / 5) * 5}`), g: p.g, alter: p.alter, firma: p.typ === 'firma', typBekannt: v.fragen.includes('anliegen') || v.dialog.length > 4, kunde: p.kunde, wartet: S.zeit - v.z, fakten: Object.fromEntries(Object.entries(v.fakten).filter(([, x]) => x.bekannt).map(([k, x]) => [k, x.text])), dialog: v.dialog.map(d => ({ ...d, name: d.von === 'MIL' ? 'Ich' : (p.typ === 'firma' ? `${p.v} ${p.n}` : `${p.v} ${p.n}`) })), konten: B.kontenVon(S, v.bid).map(k => ({ id: k.id, nr: k.nr, produkt: k.produkt, saldo: k.saldo })) }; };
-  return { offen: offen(S.zeit), warte: f.warte.map(id => z(besuch(S, id))), aktuell: f.aktuell ? z(besuch(S, f.aktuell)) : null, fragen: FRAGEN, belege: BELEGNAME, heute: f.liste.filter(v => K.tagBeginn(v.z) === K.tagBeginn(S.zeit) && v.status !== 'wartet' && v.id !== f.aktuell).map(v => { const x = z(v); return { id: x.id, person: x.person, typ: v.typ, status: v.status, maengel: v.maengel || [] }; }) };
+  return { offen: offen(S.zeit), warte: f.warte.map(id => z(besuch(S, id))), aktuell: f.aktuell ? z(besuch(S, f.aktuell)) : null, fragen: FRAGEN, belege: BELEGNAME, heute: f.liste.filter(v => K.tagBeginn(v.z) === K.tagBeginn(S.zeit) && v.status !== 'wartet' && v.kanal !== 'mail' && v.status !== 'schriftlich' && v.status !== 'verloren' && v.id !== f.aktuell).map(v => { const x = z(v); return { id: x.id, person: x.person, typ: v.typ, status: v.status, maengel: v.maengel || [] }; }) };
 }
 
-module.exports = { OEFFNUNG, FRAGEN, BELEGNAME, F, besuch, offen, tagPlanen, termin, ankunft, ansprechen, fragen, unterlagenAnfordern, verabschieden, nachreichen, tick, ansicht, zuordnen, uebergeben };
+const MODUL = { typ: 'kundenpost', immer(S, h, ev) { mailEingang(S, ev); }, start() { return null; } };
+module.exports = { MODUL, deuten, vorgangVon, anfrageSchriftlich, OEFFNUNG, FRAGEN, BELEGNAME, F, besuch, offen, tagPlanen, termin, ankunft, ansprechen, fragen, unterlagenAnfordern, verabschieden, nachreichen, tick, ansicht, zuordnen, uebergeben };

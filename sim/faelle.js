@@ -32,7 +32,7 @@ function H(S, f, typ) {
 }
 
 let MODULE = null;
-const mods = () => MODULE || (MODULE = [...require('./faelle/start.js'), ...require('./faelle/alltag.js'), ...require('./faelle/ausbau.js'), ...require('./faelle/behoerden.js'), ...require('./faelle/digital.js'), require('./excel.js').MODUL]);
+const mods = () => MODULE || (MODULE = [...require('./faelle/start.js'), ...require('./faelle/alltag.js'), ...require('./faelle/ausbau.js'), ...require('./faelle/behoerden.js'), ...require('./faelle/digital.js'), require('./excel.js').MODUL, require('./filiale.js').MODUL]);
 const MOD = () => Object.fromEntries(mods().map(m => [m.typ, m]));
 
 function starte(S, typ, args = {}) {

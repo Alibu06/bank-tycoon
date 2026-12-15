@@ -24,7 +24,22 @@ function anlegen(S, { bid, art, betrag, lz, zweck }) {
   A(S).push(a); if (v) v.erledigt = true;
   return { ok: true, id: a.id, nr: a.nr };
 }
-function belegeVon(S, a) { return BL.L(S).filter(b => b.kunde === a.kunde && b.art !== 'schufa'); }
+function belegeVon(S, a) { const p = C.buerger(S, a.kunde); const q = p && p.partnerId; return BL.L(S).filter(b => (b.kunde === a.kunde || (q && b.kunde === q)) && b.art !== 'schufa'); }
+// Partner/in ist der Bank bekannt, wenn im Gespräch/per Mail danach gefragt wurde oder Unterlagen von ihr/ihm vorliegen
+function partnerBekannt(S, p) {
+  if (!p || !p.partnerId) return null; const q = C.buerger(S, p.partnerId);
+  const gefragt = FI.F(S).liste.some(v => v.bid === p.id && v.fragen.some(k => k === 'partner' || k.startsWith('p_')));
+  const docs = BL.L(S).some(b => b.kunde === q.id);
+  return gefragt || docs ? q : null;
+}
+function mitantrag(S, { id, mit }) {
+  const a = antrag(S, id); if (!a || a.status !== 'in_pruefung') return fehler('Antrag ist nicht in Prüfung.');
+  const p = C.buerger(S, a.kunde); const q = partnerBekannt(S, p);
+  if (!mit) { a.mit = null; p.mitAntrag = false; a.notizen.push({ z: S.zeit, text: 'Mitantragsteller/in entfernt.' }); return { ok: true }; }
+  if (!q || q.id !== +mit) return fehler('Diese Person ist nicht bekannt.');
+  a.mit = q.id; p.mitAntrag = true; a.notizen.push({ z: S.zeit, text: `Mitantragsteller/in: ${q.v} ${q.n} (gesamtschuldnerische Haftung).` });
+  return { ok: true };
+}
 
 function schufaAbfragen(S, { id }) {
   const a = antrag(S, id); if (!a) return fehler('Antrag fehlt.');
@@ -149,7 +164,8 @@ function tagesabschluss(S) {
 function ansicht(S, id) {
   const a = antrag(S, id); if (!a) return null; const p = C.buerger(S, a.kunde);
   const sch = a.schufa && BL.beleg(S, a.schufa);
-  return { ...a, kundeName: p.typ === 'firma' ? p.firma : `${p.stamm ? p.stamm.vorname + ' ' + p.stamm.name : p.v + ' ' + p.n}`, stamm: p.stamm, firma: p.typ === 'firma', belege: belegeVon(S, a).map(b => ({ id: b.id, art: b.art, titel: b.titel, z: b.z })), schufaBeleg: sch ? { id: sch.id, ...sch.inhalt } : null, auswertung: auswertung(S, a), vorschlag: ratingVorschlag(S, a), produkt: S.produkte[a.art], wasWaere: B.wasWaere(S, { art: a.art, betrag: a.betrag }), fristText: K.datum(a.frist) };
+  const q = partnerBekannt(S, p); const mq = a.mit && C.buerger(S, a.mit);
+  return { ...a, partner: q ? { id: q.id, name: `${q.v} ${q.n}`, beruf: q.brutto ? `${q.beruf} bei ${q.ag}` : 'Rente' } : null, mitName: mq ? `${mq.v} ${mq.n}` : null, kundeName: p.typ === 'firma' ? p.firma : `${p.stamm ? p.stamm.vorname + ' ' + p.stamm.name : p.v + ' ' + p.n}`, stamm: p.stamm, firma: p.typ === 'firma', belege: belegeVon(S, a).map(b => ({ id: b.id, art: b.art, titel: b.titel, z: b.z })), schufaBeleg: sch ? { id: sch.id, ...sch.inhalt } : null, auswertung: auswertung(S, a), vorschlag: ratingVorschlag(S, a), produkt: S.produkte[a.art], wasWaere: B.wasWaere(S, { art: a.art, betrag: a.betrag }), fristText: K.datum(a.frist) };
 }
 
-module.exports = { A, antrag, anlegen, schufaAbfragen, haushalt, auswertung, ratingVorschlag, notiz, pruefVermerk, votum, termin, auszahlen, mahnen, monat, tagesabschluss, ansicht, grund, GRUENDE };
+module.exports = { A, antrag, anlegen, mitantrag, partnerBekannt, schufaAbfragen, haushalt, auswertung, ratingVorschlag, notiz, pruefVermerk, votum, termin, auszahlen, mahnen, monat, tagesabschluss, ansicht, grund, GRUENDE };

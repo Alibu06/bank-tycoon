@@ -62,7 +62,8 @@ test('Sanktionsliste: echter Treffer eingefroren und gemeldet, nichts fließt ab
   assert.ok(f && f.daten.echt); const k = B.konto(S, f.daten.k); const g = S.gwg.find(x => x.id === f.daten.gwg);
   assert.ok(A.aktion(S, 'sperre_setzen', { konto: k.id, art: 'sanktion', az: 'EU-Sanktionsliste' }).ok);
   assert.ok(A.aktion(S, 'gwg', { id: g.id, entscheidung: 'gemeldet' }).ok);
-  const vorher = S.werte.aufsicht; tage(S, 8); assert.ok(!f.daten.verletzt); assert.equal(f.status, 'erledigt'); assert.ok(S.werte.aufsicht >= vorher - 3);
+  const n0 = S.wertLog.length; tage(S, 8); assert.ok(!f.daten.verletzt); assert.equal(f.status, 'erledigt');
+  assert.ok(S.wertLog.slice(n0).some(x => /Sanktionstreffer korrekt behandelt/.test(x.grund || '') && x.delta.aufsicht > 0), 'Sanktionsfall muss positiv gewertet werden');
 });
 
 test('Gefälschtes Ersuchen: Antwort mit Kontostand ist eine Datenpanne', () => {

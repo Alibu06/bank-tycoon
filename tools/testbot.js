@@ -64,16 +64,23 @@ function buero(S) {
 }
 function anrufe(S) { for (const a of S.anrufe.filter(x => x.status === 'klingelt' || x.status === 'aktiv')) { if (a.status === 'klingelt') A.aktion(S, 'anruf_annehmen', { id: a.id }); if (a.optionen && a.optionen.length) A.aktion(S, 'anruf_sagen', { id: a.id, text: a.optionen[0].text, opt: a.optionen[0].id }); A.aktion(S, 'anruf_beenden', { id: a.id }); } }
 
+// Schriftliche Kreditanfragen: Unterlagen anfordern und zum Termin einladen
+function post(S) {
+  for (const v of FI.F(S).liste.filter(x => x.kanal === 'mail' && x.status === 'schriftlich' && !x.botGeschrieben)) {
+    const m = S.mails.find(x => x.id === v.mail); if (!m) continue; v.botGeschrieben = true;
+    A.aktion(S, 'mail_antwort', { id: m.id, text: 'Guten Tag, vielen Dank für Ihre Anfrage. Bitte schicken Sie mir Ihre Gehaltsabrechnungen und Kontoauszüge. Gern können Sie auch einen Termin in der Filiale wahrnehmen, ich freue mich auf Ihren Besuch.' });
+  }
+}
 // Ein Arbeitstag (oder freier Tag) bis Feierabend
 function tag(S) {
   const start = K.tagBeginn(S.zeit);
   if (K.istDiensttag(S.zeit)) {
     while (K.tagBeginn(S.zeit) === start && K.minDesTages(S.zeit) < 17 * 60 + 30) {
       anrufe(S); while (filiale(S)) anrufe(S);
-      if (K.minDesTages(S.zeit) % 60 === 0) { kredite(S); buero(S); }
+      if (K.minDesTages(S.zeit) % 60 === 0) { kredite(S); buero(S); post(S); }
       G.vorspulen(S, 1);
     }
   }
   G.feierabend(S);
 }
-module.exports = { tag, filiale, kredite, buero, anrufe };
+module.exports = { tag, post, filiale, kredite, buero, anrufe };

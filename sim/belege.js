@@ -38,6 +38,10 @@ function erzeugen(S, v, art) {
       }
       return out;
     }
+    case 'gehalt2': { // Gehaltsabrechnungen der Partnerin / des Partners
+      const q = p.partnerId && C.buerger(S, p.partnerId); if (!q || !q.brutto) return null;
+      const l = erzeugen(S, { ...v, bid: q.id }, 'gehalt'); for (const b of l) b.titel += ` – ${q.v} ${q.n}`; return l;
+    }
     case 'kontoauszug': {
       const bank = D.KONKURRENZ.find(k => k.id === p.hausbank) || D.KONKURRENZ[0]; const eintraege = [];
       for (let i = 3; i >= 1; i--) {

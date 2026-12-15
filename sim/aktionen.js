@@ -127,6 +127,7 @@ const AKTIONEN = {
     return {};
   },
   antrag_neu(S, d) { return KR.anlegen(S, d); },
+  antrag_mit(S, d) { return KR.mitantrag(S, d); },
   antrag_schufa(S, d) { return KR.schufaAbfragen(S, d); },
   antrag_haushalt(S, d) { return KR.haushalt(S, d); },
   antrag_notiz(S, d) { return KR.notiz(S, d); },
