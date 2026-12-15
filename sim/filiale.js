@@ -23,7 +23,7 @@ const teile = text => String(text || '').split(/[.?!;\n]+|,\s*|\s+(?:und|sowie|a
 function deuten(text) { const out = []; for (const t of teile(text)) for (const k of deutenTeil(t)) if (!out.includes(k)) out.push(k); return out; }
 function deutenTeil(text) {
   const t = String(text || '').toLowerCase(); let keys = zuordnen(t);
-  if (/abrechnung|kontoauszü|kontoauszug|nachweis/.test(t)) keys = keys.filter(k => k !== 'einkommen'); // Unterlagen anfordern ist keine Frage nach dem Netto
+  if (/abrechnung|kontoauszü|kontoauszug|nachweis/.test(t)) { keys = keys.filter(k => k !== 'einkommen'); if (!keys.length) return []; } // Unterlagen anfordern ist keine Frage
   if (keys.length > 1 && keys.includes('betrag') && !/betrag|höhe|summe|kreditsumme/.test(t)) keys = keys.filter(k => k !== 'betrag');
   if (PARTNERW.test(t)) {
     keys = keys.map(k => k === 'einkommen' ? 'p_einkommen' : k === 'beruf' ? 'p_beruf' : k).filter(k => k !== 'familie' && k !== 'person');
