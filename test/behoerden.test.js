@@ -41,7 +41,7 @@ test('Finanzagent: Konto sperren und Rückruf trotz Sperre zurücküberweisen', 
   assert.ok(S.gwg.some(g => g.konto === k.id && g.verdacht), 'GwG-Fall fehlt');
   assert.ok(A.aktion(S, 'sperre_setzen', { konto: k.id, art: 'voll', az: 'Recall ' + f.daten.recallRef }).ok);
   assert.ok(A.aktion(S, 'ueberweisung', { konto: k.id, name: f.daten.opfer, iban: f.daten.opferIban, betrag: '1,00' }).fehler, 'Vollsperre muss Überweisungen stoppen');
-  assert.ok(A.aktion(S, 'ueberweisung', { konto: k.id, name: f.daten.opfer, iban: f.daten.opferIban, betrag: String(f.daten.rest), zweck: f.daten.recallRef, trotzSperre: true }).ok);
+  assert.ok(A.aktion(S, 'ueberweisung', { konto: k.id, name: f.daten.opfer, iban: f.daten.opferIban, betrag: String(f.daten.rest).replace('.', ','), zweck: f.daten.recallRef, trotzSperre: true }).ok);
   tage(S, 12); assert.equal(f.daten.abgehoben || 0, 0, 'Abhebung trotz Sperre'); assert.ok(f.daten.zurueck >= f.daten.rest - 0.01);
   assert.ok(/zurück/.test(f.log.map(l => l.text).join(' ')));
 });

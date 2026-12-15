@@ -86,6 +86,7 @@ function termin(S, t) {
     case 'filiale': { const FI = require('./filiale.js'); if (d.nachreichen) { const v = FI.besuch(S, d.nachreichen); if (v) FI.nachreichen(S, v); } else FI.termin(S, d); break; }
     case 'kunde': if (d.art === 'prosegur') require('./kunden.js').prosegur(S, d); else require('./kunden.js').termin(S, d); break;
     case 'kredit': require('./kredit.js').termin(S, d); break;
+    case 'zv': require('./zahlungsverkehr.js').termin(S, d); break;
     case 'eigen': require('./eigen.js').termin(S, d); break;
     case 'aufsicht': if (d.kpOk) C.mail(S, { von: 'x:bafin', betreff: 'Eingang Ihrer Kapitalplanung', text: 'Sehr geehrter Herr Milovanovic,\n\nIhre Kapitalplanung ist eingegangen. Die Auflage aus dem Erlaubnisbescheid betrachten wir als erfüllt. Wir werden die Planung im Rahmen des laufenden Aufsichtsprozesses auswerten.\n\nMit freundlichen Grüßen\nDr. Martina Reuter', kat: 'Aufsicht' }); else require('./aufsicht.js').termin(S, d); break;
     case 'personal': require('./personal.js').termin(S, d); break;

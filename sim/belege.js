@@ -46,11 +46,15 @@ function erzeugen(S, v, art) {
       const bank = D.KONKURRENZ.find(k => k.id === p.hausbank) || D.KONKURRENZ[0]; const eintraege = [];
       for (let i = 3; i >= 1; i--) {
         const mo = monatName(S, i); const d = n => `${String(n).padStart(2, '0')}.${String(mo.m).padStart(2, '0')}.${mo.y}`;
-        if (p.netto) eintraege.push([d(r.int(27, 28) > 28 ? 28 : 28), p.brutto ? `LOHN/GEHALT ${p.ag.toUpperCase()}` : 'RENTE DRV BUND', p.netto]);
-        if (p.miete) eintraege.push([d(1), 'DAUERAUFTRAG MIETE', -p.miete]);
-        eintraege.push([d(r.int(2, 6)), 'RHEINENERGIE AG ABSCHLAG', -r.int(60, 140)]);
-        eintraege.push([d(r.int(3, 9)), 'TELEKOM DEUTSCHLAND GMBH', -r.int(30, 70)]);
-        if (p.schulden) eintraege.push([d(r.int(1, 3)), `RATE DARLEHEN ${r.int(4000000, 4999999)} ${r.pick(['TARGOBANK AG', 'CONSORS FINANZ', 'SANTANDER CONSUMER BANK'])}`, -p.schulden]);
+        // Wiederkehrende Zahlungen aus dem „Leben“ der Person (dieselben, die die alte Bank beim Kontowechsel meldet)
+        for (const x of require('./zahlungsverkehr.js').profil(S, p)) {
+          if (x.rhythmus && x.rhythmus !== 'monat' && !(x.monate || []).includes(mo.m)) continue;
+          if (x.gekuendigt && i === 1) continue;
+          const tg = Math.min(28, x.tag);
+          if (x.art === 'ein') eintraege.push([d(tg), `${x.zweck === 'Lohn/Gehalt' ? 'LOHN/GEHALT' : x.zweck.toUpperCase()} ${x.name.toUpperCase()}`, x.betrag]);
+          else if (x.art === 'da') eintraege.push([d(tg), `DAUERAUFTRAG ${x.name.toUpperCase()} ${x.zweck.toUpperCase()}`, -x.betrag]);
+          else eintraege.push([d(tg), `SEPA-LASTSCHRIFT ${x.name.toUpperCase()} MANDAT ${x.mref}`, -(x.schwankt ? Math.round(x.betrag * (0.5 + r()) * 100) / 100 : x.betrag)]);
+        }
         eintraege.push([d(r.int(8, 25)), 'KARTENZAHLUNG REWE SAGT DANKE', -r.int(80, 160)], [d(r.int(8, 25)), 'KARTENZAHLUNG ALDI SUED', -r.int(40, 110)], [d(r.int(10, 20)), 'BARGELDAUSZAHLUNG GA', -r.pick([100, 200, 300])]);
         if (p.moral < 0.42 && r.chance(0.6)) eintraege.push([d(r.int(5, 15)), 'RUECKLASTSCHRIFT MANGELS DECKUNG ' + r.pick(['VODAFONE', 'ALLIANZ', 'OTTO']), r.int(20, 90)], [d(r.int(5, 15)), 'ENTGELT RUECKLASTSCHRIFT', -3.5]);
         if (p.moral < 0.35 && r.chance(0.5)) eintraege.push([d(r.int(1, 28)), 'TIPICO SPORTWETTEN MALTA', -r.int(50, 400)]);
@@ -58,7 +62,7 @@ function erzeugen(S, v, art) {
       }
       eintraege.sort((a, b) => a[0].split('.').reverse().join('').localeCompare(b[0].split('.').reverse().join('')));
       let saldo = r.int(-800, 2500); const z = eintraege.map(e => { saldo = r2(saldo + e[2]); return [...e, saldo]; });
-      return neu(S, p.id, 'kontoauszug', `Kontoauszüge ${bank.name} (3 Monate)`, { bank: bank.name, inhaber: `${p.v} ${p.n}`, iban: `DE${r.int(10, 99)} 3705 ${r.int(1000, 9999)} ${r.int(1000, 9999)} ${r.int(1000, 9999)} ${r.int(10, 99)}`, zeilen: z }, { producer: `${bank.name} Online-Banking`, creator: 'Kontoauszug PDF' }, { besuch: v.id });
+      return neu(S, p.id, 'kontoauszug', `Kontoauszüge ${bank.name} (3 Monate)`, { bank: bank.name, inhaber: `${p.v} ${p.n}`, iban: require('./zahlungsverkehr.js').alt(S, p).iban, zeilen: z }, { producer: `${bank.name} Online-Banking`, creator: 'Kontoauszug PDF' }, { besuch: v.id });
     }
     case 'expose': {
       const w = v.wunsch; return neu(S, p.id, 'expose', `Exposé ${w.objekt}`, { objekt: w.objekt, kaufpreis: w.kp, wohnflaeche: Math.round(w.kp / r.int(2800, 4200)), baujahr: r.int(1962, 2019), grundstueck: r.int(180, 620), energie: r.pick(['B', 'C', 'D', 'E', 'F', 'G']), grundbuch: `Grundbuch von ${w.objekt.includes('Hennef') ? 'Hennef' : w.objekt.includes('Lohmar') ? 'Lohmar' : 'Siegburg'} Blatt ${r.int(1000, 9999)}, Abt. III: ${r.chance(0.85) ? 'keine Eintragungen' : 'Grundschuld 40.000 € (Kreissparkasse Köln), Löschungsbewilligung liegt vor'}`, wert: p.objektWert }, { producer: 'Immobilien Breuer · onOffice' }, { besuch: v.id });

@@ -40,12 +40,13 @@ function kontoEroeffnen(S, { kunde, produkt, zins, gebuehr, dispo, filiale = 'si
   return { konto: k };
 }
 const konto = (S, id) => B(S).konten.find(k => k.id === +id || k.nr === +id);
-function umsatz(S, k, betrag, text, art = 'extern') {
+function umsatz(S, k, betrag, text, art = 'extern', meta = null) {
   // art: extern (Überweisung über Bundesbank), bar (Kasse), intern (Umbuchung, Gegenbuchung macht der Aufrufer)
   k.saldo = r2(k.saldo + betrag);
   if (art === 'extern') B(S).bundesbank = r2(B(S).bundesbank + betrag);
   if (art === 'bar') B(S).kasse = r2(B(S).kasse + betrag);
-  k.umsaetze.push({ z: S.zeit, betrag: r2(betrag), text, saldo: k.saldo }); if (k.umsaetze.length > 60) k.umsaetze.shift();
+  const u = { id: C.nid(S), z: S.zeit, betrag: r2(betrag), text, saldo: k.saldo }; if (meta) Object.assign(u, meta); k.umsaetze.push(u); if (k.umsaetze.length > (k.zv ? 220 : 60)) k.umsaetze.shift();
+  return u;
 }
 function kontenVon(S, kunde) { return B(S).konten.filter(k => k.kunde === kunde && k.status === 'aktiv'); }
 function giroVon(S, kunde) { return B(S).konten.find(k => k.kunde === kunde && k.produkt === 'giro' && k.status === 'aktiv'); }
@@ -164,6 +165,8 @@ function monatsabschluss(S, stichtag) {
 function kundenMonat(S, k, r) {
   // Gehalt rein, Ausgaben raus: das Konto lebt (Überweisungen über die Bundesbank)
   const p = C.buerger(S, k.kunde); if (!p) return;
+  if (k.zv) return; // Konten mit Zahlungsverkehr (nach Kontowechsel) buchen täglich einzeln (zahlungsverkehr.js)
+  if (p.gehaltHier === false) return; // Zweitkonto ohne Kontowechsel: kein Gehalt, keine Lastschriften
   // Gesperrte Konten: Lastschriften gehen zurück, soweit die Sperre greift
   const raus = (soll, text) => { const BH = require('./behoerden.js'); if (!(k.sperren && k.sperren.length)) return umsatz(S, k, -soll, text, 'extern'); const x = Math.min(soll, BH.verfuegbar(k)); if (x > 0) umsatz(S, k, -Math.round(x * 100) / 100, text, 'extern'); if (x < soll - 1) C.log(S, `Konto ${k.nr}: Lastschriften über ${Math.round(soll - x)} € zurückgegeben (Sperre)`); };
   if (p.typ === 'firma') { const u = Math.round(p.umsatz / 12 * (0.8 + r() * 0.4)); umsatz(S, k, u, 'Zahlungseingänge Kunden (Sammel)', 'extern'); raus(Math.round(u * (0.97 + r() * 0.05)), 'Lieferanten, Löhne, Steuern (Sammel)'); return; }

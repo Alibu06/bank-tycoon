@@ -184,6 +184,7 @@ const finanzagent = {
     const f = C.neuerFall(S, 'finanzagent', `Betrugsgeld auf Konto ${p.v} ${p.n}`, { p: p.id, k: k.id, betrag, weiter, rest: betrag - weiter, opfer, opferIban, tgb, recallRef, zurueck: 0 }, 'recht'); h = h.mit(f);
     B.umsatz(S, k, betrag, `GUTSCHRIFT ${opfer.toUpperCase()} · SPARKASSE KÖLNBONN · ${zweck}`, 'extern');
     B.umsatz(S, k, -weiter, 'ECHTZEIT-ÜBERWEISUNG an Bitpanda GmbH (Kryptowerte)', 'extern');
+    f.daten.rest = r2(Math.max(0, Math.min(f.daten.rest, k.saldo))); // eigener Kontostand vorher (z. B. leicht im Minus) zählt mit
     S.gwg = S.gwg || []; S.gwg.push({ id: C.nid(S), z: S.zeit, kunde: p.id, konto: k.id, betrag, art: 'Hoher Eingang mit sofortiger Weiterleitung an Krypto-Börse (Finanzagent?)', status: 'offen', verdacht: true, aml: true });
     h.mail('x:sparkasse', `SEPA-Rückruf wegen Betrugs (Recall) – ${eur(betrag)} – ${recallRef}`, `Sehr geehrte Damen und Herren,\n\nunsere Kundin ${opfer} hat am ${K.datum(S.zeit)} eine Überweisung über ${eur(betrag)} an folgendes Konto bei Ihrem Haus ausgeführt:\n\nEmpfänger lt. Auftrag: ${p.v} ${p.n}\nIBAN: ${k.iban}\nVerwendungszweck: ${zweck}\n\nDie Kundin ist nach eigenen Angaben Opfer eines Betrugs geworden und hat Anzeige bei der Polizei erstattet (KPB Rhein-Sieg-Kreis, Tgb.-Nr. ${tgb}).\n\nWir bitten Sie, den noch vorhandenen Betrag zurückzuüberweisen an:\nKontoinhaberin: ${opfer}\nIBAN: ${ibanSchoen(opferIban)}\nVerwendungszweck: ${recallRef}\n\n${SIG.sparkasse({ recallRef })}`, null, { kat: 'Recht', wichtig: true });
     h.spaeter(r.int(35, 90), 'polizei');

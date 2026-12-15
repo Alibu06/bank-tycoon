@@ -33,7 +33,7 @@ function kunden(S, q = '') {
 }
 function kunde(S, id) {
   const p = C.buerger(S, id); if (!p) return { fehler: 'Nicht gefunden' };
-  const BH = require('../sim/behoerden.js'); const konten = B.B(S).konten.filter(k => k.kunde === p.id).map(k => ({ ...k, verfuegbar: BH.verfuegbar(k), sperrenListe: (k.sperren || []).map(s => ({ ...s, name: BH.SPERRARTEN[s.art], seitText: K.datum(s.seit) })), name: S.produkte[k.produkt].name, umsaetze: k.umsaetze.slice(-25).reverse().map(u => ({ ...u, datum: K.datum(u.z) })), eroeffnetText: K.datum(k.eroeffnet), faelligText: k.faellig ? K.datum(k.faellig) : null }));
+  const BH = require('../sim/behoerden.js'); const konten = B.B(S).konten.filter(k => k.kunde === p.id).map(k => ({ ...k, verfuegbar: BH.verfuegbar(k), sperrenListe: (k.sperren || []).map(s => ({ ...s, name: BH.SPERRARTEN[s.art], seitText: K.datum(s.seit) })), name: S.produkte[k.produkt].name, umsaetze: k.umsaetze.slice(-25).reverse().map(u => ({ ...u, datum: K.datum(u.z) })), eroeffnetText: K.datum(k.eroeffnet), faelligText: k.faellig ? K.datum(k.faellig) : null, zv: require('../sim/zahlungsverkehr.js').ansicht(S, k), karten: require('../sim/karten.js').ansicht(S, k) }));
   const kredite = B.B(S).kredite.filter(k => k.kunde === p.id).map(k => kreditZeile(S, k));
   const belege = BL.L(S).filter(b => b.kunde === p.id || (p.partnerId && b.kunde === p.partnerId)).map(b => ({ id: b.id, art: b.art, titel: b.titel, datum: K.datum(b.z) }));
   const antraege = KR.A(S).filter(a => a.kunde === p.id).map(a => ({ id: a.id, nr: a.nr, art: a.art, betrag: a.betrag, status: a.status }));
@@ -68,7 +68,7 @@ function bankos(S, q = {}) {
 }
 function signatur(S) {
   const b = B.B(S); const f = FI.F(S);
-  return [b.konten.length, b.konten.reduce((a, k) => a + k.umsaetze.length, 0) % 997, b.kredite.length, b.kredite.reduce((a, k) => a + k.rueckstand + (k.status === 'laufend' ? 1 : 0), 0), KR.A(S).map(a => a.status[0] + (a.schufa ? 's' : '') + (a.notizen.length)).join(''), BL.L(S).length, EI.E(S).rechnungen.map(x => x.status[0]).join('').slice(-80), AU.A(S).meldungen.map(m => m.status[0]).join('').slice(-30), Math.round(b.kasse), f.aktuell || 0, S.buerger.filter(p => p.stamm).length, (S.gwg || []).length, S.phase, b.monate.length, Math.floor(K.minDesTages(S.zeit) / 30)].join(':');
+  const zz = S.zv || { wechsel: [], anliegen: [] }; return [b.konten.length, b.konten.reduce((a, k) => a + (k.umsaetze.length ? k.umsaetze[k.umsaetze.length - 1].id || 1 : 0), 0) % 99991, zz.wechsel.map(w => w.status[0] + w.liste.filter(x => x.erledigt || x.weg).length).join(''), zz.anliegen.filter(a => a.status === 'offen').length, b.kredite.length, b.kredite.reduce((a, k) => a + k.rueckstand + (k.status === 'laufend' ? 1 : 0), 0), KR.A(S).map(a => a.status[0] + (a.schufa ? 's' : '') + (a.notizen.length)).join(''), BL.L(S).length, EI.E(S).rechnungen.map(x => x.status[0]).join('').slice(-80), AU.A(S).meldungen.map(m => m.status[0]).join('').slice(-30), Math.round(b.kasse), f.aktuell || 0, S.buerger.filter(p => p.stamm).length, (S.gwg || []).length, S.phase, b.monate.length, Math.floor(K.minDesTages(S.zeit) / 30)].join(':');
 }
 function beleg(S, id) {
   const b = BL.beleg(S, id); if (!b) return { fehler: 'Beleg nicht gefunden' };

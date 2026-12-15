@@ -163,6 +163,20 @@ const AKTIONEN = {
     const n = b.L(S); const x = { id: C.nid(S), kunde, art: 'dokument', titel: nm, z: S.zeit, inhalt: { html }, meta: { producer: 'Microsoft® Word für Microsoft 365', creator: 'Microsoft® Word für Microsoft 365', erstellt: require('./kalender.js').datum(S.zeit) }, dok: d.id, export: true };
     n.push(x); return { ok: true, id: x.id, name: nm + '.pdf' };
   },
+  // Zahlungsverkehr und Kontowechselhilfe (zahlungsverkehr.js)
+  zkg_erfassen(S, d) { return ZV().erfassen(S, d); },
+  zkg_anfordern(S, d) { return ZV().anfordern(S, d); },
+  zkg_korrigieren(S, d) { return ZV().korrigieren(S, d); },
+  zkg_umsetzen(S, d) { return ZV().umsetzen(S, d); },
+  zv_rueckgabe(S, d) { return ZV().rueckgabe(S, d); },
+  zv_sperren(S, d) { return ZV().sperren(S, d); },
+  zv_entsperren(S, d) { return ZV().entsperren(S, d); },
+  zv_ablehnen(S, d) { return ZV().ablehnen(S, d); },
+  zv_dauerauftrag(S, d) { return ZV().dauerauftrag(S, d); },
+  zv_auszug(S, d) { return ZV().auszug(S, d); },
+  karte_giro(S, d) { return require('./karten.js').girocard(S, d); },
+  karte_visa(S, d) { return require('./karten.js').visa(S, d); },
+  karte_sperren(S, d) { return require('./karten.js').sperren(S, d); },
   datei_loeschen(S, { id }) {
     const t = String(id || ''); const n = +t.slice(1);
     if (t[0] === 'b') { const b = require('./belege.js').beleg(S, n); if (b && b.export) b.geloescht = true; }
@@ -204,5 +218,6 @@ function aktion(S, typ, daten = {}) {
   return fn(S, daten) || {};
 }
 // Exportierte PDFs (eigene Dokumente) als Mail-Anhang
+const ZV = () => require('./zahlungsverkehr.js');
 function pdfAnhaenge(S, ids) { const BL = require('./belege.js'); return (ids || []).map(id => BL.beleg(S, id)).filter(b => b && b.export && !b.geloescht).slice(0, 5); }
 module.exports = { aktion, AKTIONEN, buergerFall };

@@ -9,12 +9,13 @@ const M = require('./markt.js');
 
 const OEFFNUNG = [[9 * 60, 12 * 60 + 30], [14 * 60, 17 * 60]];
 const FRAGEN = {
+  altkonto: 'Bei welcher Bank ist Ihr bisheriges Konto? Wie lautet die IBAN?',
   anliegen: 'Was kann ich für Sie tun?', person: 'Darf ich Ihren Ausweis sehen?', beruf: 'Was machen Sie beruflich, und seit wann?', einkommen: 'Wie hoch ist Ihr Nettoeinkommen im Monat?',
   wohnen: 'Wohnen Sie zur Miete? Wie hoch ist die Warmmiete?', familie: 'Wie viele Personen leben in Ihrem Haushalt?', partner: 'Leben Sie mit jemandem zusammen? Wer ist das?', p_beruf: 'Was macht Ihr Partner bzw. Ihre Partnerin beruflich?', p_einkommen: 'Wie viel verdient Ihr Partner bzw. Ihre Partnerin netto?', kredite: 'Haben Sie laufende Kredite oder Ratenzahlungen?',
   zweck: 'Wofür brauchen Sie das Geld?', betrag: 'Um welchen Betrag geht es?', laufzeit: 'An welche Laufzeit oder Rate haben Sie gedacht?', sicherheit: 'Welche Sicherheiten oder welches Eigenkapital bringen Sie mit?',
   herkunft: 'Woher stammt das Geld?', vergleich: 'Haben Sie schon Angebote anderer Banken?', firma: 'Wie laufen die Geschäfte (Umsatz, Gewinn)?',
 };
-const WORTE = { anliegen: ['anliegen', 'was kann ich', 'helfen'], person: ['ausweis', 'name', 'geburt', 'adresse', 'wohnhaft'], beruf: ['beruf', 'arbeit', 'arbeitgeber', 'job', 'seit wann', 'tätig'], einkommen: ['netto', 'einkommen', 'verdien', 'gehalt', 'rente'], wohnen: ['miete', 'wohn', 'eigentum'], familie: ['haushalt', 'kinder', 'familie', 'verheiratet', 'personen'], kredite: ['kredit', 'raten', 'schulden', 'finanzierung', 'leasing', 'verbindlich'], zweck: ['wofür', 'zweck', 'verwend', 'brauchen sie'], betrag: ['betrag', 'wie viel', 'wieviel', 'höhe', 'summe'], laufzeit: ['laufzeit', ' rate', 'monatlich', 'jahre'], sicherheit: ['sicherheit', 'eigenkapital', 'grundschuld', 'bürg'], herkunft: ['herkunft', 'woher', 'stammt', 'quelle'], vergleich: ['angebot', 'andere bank', 'vergleich', 'konkurrenz', 'sparkasse'], firma: ['umsatz', 'gewinn', 'geschäft', 'firma', 'betrieb', 'bwa'] };
+const WORTE = { altkonto: ['bisherige bank', 'bisherigen bank', 'alte bank', 'alten bank', 'altes konto', 'bisheriges konto', 'iban', 'welcher bank', 'wo haben sie ihr konto', 'wo ist ihr konto'], anliegen: ['anliegen', 'was kann ich', 'helfen'], person: ['ausweis', 'name', 'geburt', 'adresse', 'wohnhaft'], beruf: ['beruf', 'arbeit', 'arbeitgeber', 'job', 'seit wann', 'tätig'], einkommen: ['netto', 'einkommen', 'verdien', 'gehalt', 'rente'], wohnen: ['miete', 'wohn', 'eigentum'], familie: ['haushalt', 'kinder', 'familie', 'verheiratet', 'personen'], kredite: ['kredit', 'raten', 'schulden', 'finanzierung', 'leasing', 'verbindlich'], zweck: ['wofür', 'zweck', 'verwend', 'brauchen sie'], betrag: ['betrag', 'wie viel', 'wieviel', 'höhe', 'summe'], laufzeit: ['laufzeit', ' rate', 'monatlich', 'jahre'], sicherheit: ['sicherheit', 'eigenkapital', 'grundschuld', 'bürg'], herkunft: ['herkunft', 'woher', 'stammt', 'quelle'], vergleich: ['angebot', 'andere bank', 'vergleich', 'konkurrenz', 'sparkasse'], firma: ['umsatz', 'gewinn', 'geschäft', 'firma', 'betrieb', 'bwa'] };
 const zuordnen = text => { const t = String(text || '').toLowerCase(); return Object.entries(WORTE).filter(([, w]) => w.some(x => t.includes(x))).map(([k]) => k); };
 // Fragen nach dem Partner / der Partnerin („Wie viel verdient Ihre Frau?“) gehen an die Angaben zur zweiten Person
 const PARTNERW = /partner|lebensgef|ehefrau|ehemann|ehepartner|gatt(e|in)|freundin|\bfreund\b|verlobt|verheiratet|ihre frau|ihr mann|ihrer frau|ihrem mann|ihres mannes|wer ist wir|wer ist „wir|mit wem|mitantrag|zweite[rn]? (person|einkommen|verdiener)/i;
@@ -63,11 +64,17 @@ function termin(S, d) {
 function ankunft(S, typ, o = {}) {
   const r = C.R(S); const f = F(S);
   let p, sub = null;
-  if (typ === 'service') { const kunden = S.buerger.filter(p => p.kunde && p.typ === 'privat' && require('./bank.js').giroVon(S, p.id)); if (!kunden.length) return null; p = r.pick(kunden); sub = r.weighted([['bar', 4], ['karte', 1.5], ['adresse', 1], ['beschwerde', 1], ['dispo', 1.2]]); }
+  let zvA = null;
+  if (typ === 'service') {
+    // Anliegen zum Zahlungsverkehr (Lastschrift zurück, Dauerauftrag, Auszug …) haben Vorrang, wenn jemand angekündigt ist
+    if ((S.zvBesuche || []).length || r.chance(0.35)) { zvA = require('./zahlungsverkehr.js').besuchsAnliegen(S, r); if (zvA) { p = C.buerger(S, zvA.bid); sub = 'zv'; } }
+    if (!zvA) { const kunden = S.buerger.filter(p => { if (!p.kunde || p.typ !== 'privat') return false; const g = require('./bank.js').giroVon(S, p.id); return g && g.saldo > 300; }); if (!kunden.length) return null; p = r.pick(kunden); sub = r.weighted([['bar', 4], ['karte', 1.5], ['adresse', 1], ['beschwerde', 1], ['dispo', 1.2]]); }
+  }
   else if (typ === 'firma') p = W.neueFirma(S);
   else p = o.person ? C.buerger(S, o.person) : W.neuePerson(S, typ === 'baufi' ? { alter: r.int(28, 52) } : {});
   if (!p) return null;
   const v = { id: C.nid(S), bid: p.id, typ, sub, z: S.zeit, status: 'wartet', geduld: r.int(12, 35), dialog: [], fakten: {}, uebergeben: [], fragen: [], stimmung: 60 + r.int(-15, 15), wunsch: {} };
+  if (zvA) { v.zvAnliegen = zvA.id; zvA.besuch = v.id; }
   bauen(S, v, p, r);
   f.liste.push(v); f.warte.push(v.id); if (f.liste.length > 400) f.liste.splice(0, f.liste.length - 400);
   // Jemand betritt die Filiale: Uhr sofort auf Echtzeit, damit niemand beim Vorspulen wegläuft
@@ -238,7 +245,9 @@ function bauen(S, v, p, r) {
     case 'konto': {
       fk('anliegen', r.pick([`Ich möchte ein Girokonto bei Ihnen eröffnen. Bei der ${bank.name} zahle ich ${M.fmtP ? '' : ''}${S.markt.konk[bank.id].gebuehr.toFixed(2).replace('.', ',')} € im Monat, das ist mir zu viel.`, 'Ich hab gelesen, dass es hier eine neue Bank gibt. Ich würde gern mein Gehaltskonto zu Ihnen umziehen.', 'Ich ziehe gerade nach Siegburg und brauche ein Konto hier vor Ort.']));
       fk('vergleich', `Bei der ${bank.name} zahle ich ${S.markt.konk[bank.id].gebuehr.toFixed(2).replace('.', ',')} € Kontoführung im Monat.`);
-      v.wunsch = { produkt: 'giro', maxGebuehr: S.markt.konk[bank.id].gebuehr, wechsel: true }; break;
+      if (r.chance(0.35)) { v.wunsch.visa = true; v.fakten.anliegen.text += ' Und eine Kreditkarte hätte ich auch gern – Visa, wenn möglich.'; }
+      fk('altkonto', `Bei der ${bank.name}. Die IBAN ist ${require('./zahlungsverkehr.js').alt(S, p).iban} – ich habe sie mir extra aufgeschrieben.`);
+      v.wunsch = { ...v.wunsch, produkt: 'giro', maxGebuehr: S.markt.konk[bank.id].gebuehr, wechsel: true }; break;
     }
     case 'anlage': {
       const betrag = Math.round((5000 + r() * r() * 120000) / 1000) * 1000; const fest = r.chance(0.5); const dauer = fest ? r.pick([12, 36]) : 0;
@@ -278,7 +287,8 @@ function bauen(S, v, p, r) {
       const k = require('./bank.js').giroVon(S, p.id);
       const betrag = r.pick([100, 200, 250, 300, 500, 1000]);
       const t = { bar: `Ich möchte ${eur(betrag)} abheben.`, karte: 'Meine Girocard ist weg, ich glaube, sie wurde mir gestohlen. Können Sie die sperren?', adresse: `Ich bin umgezogen, neue Adresse ist ${r.pick(D.STRASSEN)[0]} ${r.int(1, 60)} in Siegburg.`, beschwerde: 'Mir wurde schon wieder eine Gebühr abgebucht, die ich nicht verstehe.', dispo: 'Können Sie meinen Dispo erhöhen? 1.500 € wären gut.' }[v.sub];
-      fk('anliegen', t); v.wunsch = { sub: v.sub, betrag, konto: k ? k.id : null }; docs.length = 0; docs.push('ausweis'); break;
+      const za = v.zvAnliegen && require('./zahlungsverkehr.js').Z(S).anliegen.find(a => a.id === v.zvAnliegen);
+      fk('anliegen', za ? za.text.charAt(0).toUpperCase() + za.text.slice(1) : t); v.wunsch = { sub: v.sub, betrag, konto: za ? za.konto : k ? k.id : null }; docs.length = 0; docs.push('ausweis'); break;
     }
   }
   v.mit = docs; v.hat = docs.filter(d => d === 'ausweis' || r.chance(0.7)); if (v.wahr.betrug) v.hat = [...new Set([...v.hat, 'gehalt'])];
@@ -343,7 +353,10 @@ function verabschieden(S, { text }) {
     if (v.zugesagt) { v.wartetAngebot = true; C.um(S, K.inDiensttagen(S.zeit, v.typ === 'baufi' ? 5 : 3) + 10 * 60, 'filiale', { nachhaken: v.id }); }
     else maengel.push('kein Kreditantrag angelegt');
   }
-  if (v.typ === 'service' && !v.erledigt) maengel.push('Anliegen nicht erledigt');
+  if (v.typ === 'service' && !v.erledigt) { maengel.push('Anliegen nicht erledigt'); const za = v.zvAnliegen && require('./zahlungsverkehr.js').Z(S).anliegen.find(a => a.id === v.zvAnliegen); if (za && za.status === 'offen') { za.status = 'verpasst'; } }
+  if (v.giroNeu && !require('./zahlungsverkehr.js').wechselVon(S, v.giroNeu)) maengel.push('Kontowechselhilfe nicht erfasst (Kunde wollte wechseln)');
+  if (v.giroNeu && !v.girocard) maengel.push('Keine girocard zum neuen Girokonto bestellt');
+  if (v.wunsch && v.wunsch.visa && !v.visa && v.giroNeu) maengel.push('Kreditkartenwunsch (Visa) nicht bearbeitet');
   if (v.typ !== 'service' && !v.fragen.includes('person') && !v.uebergeben.includes('ausweis')) maengel.push('Ausweis nicht gesehen (Legitimation fehlt)');
   const d = maengel.length ? -2 : 1.2; C.wert(S, { kunden: d, ruf: maengel.length ? -0.5 : 0.4 }, `Beratung ${p.v || p.firma}`);
   v.maengel = maengel; S.stat = S.stat || {}; S.stat.beratungen = (S.stat.beratungen || 0) + 1;

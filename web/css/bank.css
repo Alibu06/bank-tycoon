@@ -159,3 +159,31 @@
 .ph-head span{display:flex;align-items:center}.ph-nav span svg{display:block;margin:0 auto 2px}.as-alarm{display:flex;align-items:center;gap:8px}
 .as-bs2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.as-bs2>div{min-width:0}.as-bs2 span{overflow-wrap:anywhere}
 .pbr-kond { border-collapse: collapse; margin: 2mm 0 5mm; width: 120mm; } .pbr-kond td { border-bottom: 1px solid #d7dce3; padding: 1.6mm 2mm 1.6mm 0; } .pbr-kond td:last-child { text-align: right; font-weight: 600; }
+/* Kontoansicht wie Online-Banking (BankOS › Kunde › Konto) */
+.bo-modal.ob{padding:0}
+.ob-kopf{display:flex;align-items:center;gap:18px;padding:16px 22px;background:linear-gradient(110deg,#002B5C 0%,#0d3f7a 60%,#1A5FAB 100%);color:#fff}
+.ob-kopf img{height:34px}.ob-kopf .x{margin-left:6px;cursor:pointer;font-size:18px;color:#cfe0f5;align-self:flex-start}
+.ob-k1{display:flex;flex-direction:column;gap:1px;flex:1}.ob-k1 span{font-size:12.5px;color:#cfe0f5}.ob-k1 b{font-size:19px;font-weight:700}.ob-k1 small{color:#cfe0f5;font-size:12px}
+.ob-saldo{text-align:right;display:flex;flex-direction:column}.ob-saldo small{color:#cfe0f5;font-size:11.5px}.ob-saldo b{font-size:26px;font-weight:700;letter-spacing:-.3px}.ob-saldo b.neg{color:#ffb3b3}
+.ob-tabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid #dbe1ea;background:#f7f9fb;align-items:flex-end}
+.ob-tabs span{padding:10px 14px;font-size:13.5px;font-weight:600;color:#4b5a6e;cursor:pointer;border-bottom:3px solid transparent}.ob-tabs span:hover{color:#002B5C}.ob-tabs span.on{color:#002B5C;border-color:#D70000}
+.ob-tabs .ob-hin{margin-left:auto;font-weight:400;font-size:11.5px;color:#8a97a8;cursor:default;border:0}
+.ob-bd{flex:1;background:#fff;padding:14px 20px!important}
+.ob-anl{background:#fff6e0;border:1px solid #f0c56b;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;display:grid;gap:4px}.ob-anl b{color:#8a5a00}
+.ob-leiste{display:flex;gap:8px;align-items:center;margin-bottom:10px}.ob-leiste input{flex:1;max-width:420px}.ob-leiste input,.ob-leiste select{padding:6px 10px;border:1px solid #c9d3df;border-radius:6px;font:13px "Source Sans 3","Segoe UI",sans-serif}
+.ob-liste{border:1px solid #e3e8ef;border-radius:8px;overflow:hidden}
+.ob-tag{background:#f2f4f7;color:#4b5a6e;font-size:12px;font-weight:600;padding:5px 14px;border-top:1px solid #e3e8ef}.ob-tag:first-child{border-top:0}
+.ob-u{display:flex;align-items:center;gap:12px;padding:8px 14px;border-top:1px solid #eef1f5;cursor:pointer}.ob-u:hover{background:#f6f9fd}.ob-u.on{background:#eaf2fc}.ob-u.rueck .ob-b{text-decoration:line-through;color:#8a97a8}
+.ob-av{width:34px;height:34px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;flex:none}
+.ob-ut{flex:1;display:flex;flex-direction:column;min-width:0}.ob-ut b{font-size:13.5px;color:#1a2433;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ob-ut small{font-size:12px;color:#6b7787}.ob-rot{color:#c01f1f;font-weight:600}
+.ob-b{font-weight:700;font-size:14px;color:#1a2433;white-space:nowrap}.ob-b.pos{color:#1f7a35}
+.ob-det{background:#f6f9fd;border-top:1px solid #dbe6f3;padding:10px 14px 12px 60px}
+.ob-felder{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px}.ob-felder div{display:flex;flex-direction:column}.ob-felder span{font-size:11.5px;color:#6b7787}.ob-felder b{font-size:13px;color:#1a2433;font-weight:600;word-break:break-word}
+.ob-akt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ob-svc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ob-sv{border:1px solid #dbe1ea;border-radius:8px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:3px}.ob-sv:hover{border-color:#1A5FAB;background:#f6f9fd}.ob-sv b{color:#002B5C;font-size:14px}.ob-sv small{color:#6b7787;font-size:12px}
+.ob-karten{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.ob-karte{width:300px;height:186px;border-radius:14px;padding:16px 18px;color:#fff;position:relative;box-shadow:0 8px 20px rgba(0,0,0,.25);display:flex;flex-direction:column;font-family:"Source Sans 3","Segoe UI",sans-serif}
+.ob-karte.giro{background:linear-gradient(135deg,#002B5C,#1A5FAB)}.ob-karte.visa{background:linear-gradient(135deg,#1a1a1a,#3a3a3a 55%,#7a6420)}.ob-karte.aus{filter:grayscale(1);opacity:.6}
+.ob-karte .chip{width:40px;height:30px;border-radius:6px;background:linear-gradient(135deg,#e6c66a,#b48b2c);margin-top:18px}
+.ob-karte .nr{font:600 16px/1 "Consolas",monospace;letter-spacing:2px;margin-top:16px}.ob-karte .nm{margin-top:auto;font-size:12.5px;letter-spacing:1px;text-transform:uppercase;display:flex;justify-content:space-between}
+.ob-karte .ab{font-size:11px;margin-top:8px;opacity:.85;letter-spacing:.5px}.ob-karte .lg{position:absolute;right:16px;top:14px;font-weight:800;font-size:15px;letter-spacing:.5px}.ob-karte .vs{position:absolute;right:16px;bottom:12px;font:italic 900 26px/1 Arial,sans-serif;letter-spacing:-1px}

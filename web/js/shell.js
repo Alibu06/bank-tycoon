@@ -217,7 +217,7 @@ class Shell {
     return new Promise(res => {
       const bg = document.createElement('div'); bg.className = 'dlg-bg';
       bg.innerHTML = `<div class="dlg" ${breite ? `style="width:${breite}px"` : ''}><div class="hd">${esc(titel)}</div><div class="bd">${html}</div><div class="ft">${knoepfe.map(([t, c], i) => `<button class="btn ${c || ''}" data-i="${i}">${esc(t)}</button>`).join('')}</div></div>`;
-      bg.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const werte = {}; $$('[name]', bg).forEach(x => werte[x.name] = x.type === 'checkbox' ? x.checked : x.value); bg.remove(); res({ knopf: +b.dataset.i, werte }); });
+      bg.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const werte = {}; $$('[name]', bg).forEach(x => { if (x.type === 'radio' && !x.checked) return; werte[x.name] = x.type === 'checkbox' ? x.checked : x.value; }); bg.remove(); res({ knopf: +b.dataset.i, werte }); });
       document.body.appendChild(bg); const f = $('input,select,textarea', bg); if (f) f.focus(); if (beimOeffnen) beimOeffnen(bg);
       bg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const b = $('.btn.pri', bg); if (b) b.click(); } });
     });

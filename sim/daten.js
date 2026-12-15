@@ -67,6 +67,7 @@ const EXTERN = {
   bafin: { name: 'Dr. Martina Reuter (BaFin, Referat BA 52)', kurz: 'MR', mail: 'martina.reuter@bafin.de', tel: '0228 4108-2752', art: 'förmlich, genau, fristbewusst', vname: 'Dr. Reuter' },
   buba: { name: 'Klaus Albers (Deutsche Bundesbank, HV Düsseldorf)', kurz: 'KA', mail: 'klaus.albers@bundesbank.de', tel: '0211 874-2210', art: 'sachlich, hilfsbereit, korrekt', vname: 'Herr Albers' },
   meldewesen: { name: 'Bundesbank ExtraNet – Meldewesen', kurz: 'BB', mail: 'noreply-extranet@bundesbank.de', art: 'System' },
+  payone: { name: 'PAYONE GmbH – Issuing Services', kurz: 'PO', mail: 'issuing@payone.com', tel: '069 66305-0', art: 'sachlich, Kartenpartner' },
   schufa: { name: 'SCHUFA Holding AG – Kundenservice B2B', kurz: 'SC', mail: 'b2b-service@schufa.de', tel: '0611 9278-0', art: 'sachlich' },
   bankos: { name: 'Jens Lindner (Lindner Banksoftware, BankOS)', kurz: 'JL', mail: 'j.lindner@bankos-software.de', tel: '0221 9988-130', art: 'technisch, freundlich, etwas verkäuferisch', vname: 'Herr Lindner' },
   vermieter: { name: 'Siegburger Grundbesitz GmbH', kurz: 'SG', mail: 'verwaltung@siegburger-grundbesitz.de', tel: '02241 55210', art: 'freundlich, korrekt', vname: 'Frau Hensel' },

@@ -4,6 +4,7 @@
 const G = require('../sim/spiel.js'), A = require('../sim/aktionen.js'), K = require('../sim/kalender.js');
 const C = require('../sim/kern.js'), B = require('../sim/bank.js'), FI = require('../sim/filiale.js'), KR = require('../sim/kredit.js'), AU = require('../sim/aufsicht.js');
 
+const ZV = require('../sim/zahlungsverkehr.js');
 const log = (S, t) => { S.bot = S.bot || { log: [], fehler: [] }; S.bot.log.push(t); if (S.bot.log.length > 400) S.bot.log.shift(); };
 function ak(S, typ, d) { const r = A.aktion(S, typ, d); if (r.fehler) { S.bot = S.bot || { log: [], fehler: [] }; S.bot.fehler.push(`${typ}: ${r.fehler}`); } return r; }
 
@@ -15,13 +16,14 @@ function filiale(S) {
   const p = C.buerger(S, v.bid);
   if (v.typ !== 'service' && !p.stamm) ak(S, 'kunde_anlegen', p.typ === 'firma' ? { bid: p.id, firma: p.firma, register: p.hrb, name: p.n, vorname: p.v, geb: p.geb, strasse: p.strasse, plz: p.plz, ort: p.ort, wb: `${p.v} ${p.n}` } : { bid: p.id, name: p.n, vorname: p.v, geb: p.geb, strasse: p.strasse, plz: p.plz, ort: p.ort, ausweis: p.ausweis });
   const w = v.wunsch;
-  if (v.typ === 'konto') ak(S, 'konto_eroeffnen', { bid: p.id, produkt: 'giro', gebuehr: Math.min(S.produkte.giro.gebuehr, w.maxGebuehr) });
+  if (v.typ === 'konto') { const ko = ak(S, 'konto_eroeffnen', { bid: p.id, produkt: 'giro', gebuehr: Math.min(S.produkte.giro.gebuehr, w.maxGebuehr) }); if (ko.konto && p.typ !== 'firma') { let z = K.inDiensttagen(S.zeit, 13); ak(S, 'zkg_erfassen', { konto: ko.konto, iban: ZV.alt(S, p).iban, datum: K.datum(z) }); ak(S, 'karte_giro', { konto: ko.konto }); if (w.visa) ak(S, 'karte_visa', { konto: ko.konto, stufe: 'classic', limit: Math.max(500, Math.min(2500, Math.round((p.netto || 1000) * 0.8 / 100) * 100)) }); } }
   if (v.typ === 'anlage' && !(v.wahr && v.wahr.geldwaesche)) ak(S, 'konto_eroeffnen', { bid: p.id, produkt: w.produkt, zins: Math.max(S.produkte[w.produkt].zins, w.minZins) });
   if (['kredit', 'baufi', 'firma'].includes(v.typ)) { if (!B.giroVon(S, p.id)) ak(S, 'konto_eroeffnen', { bid: p.id, produkt: 'giro', gebuehr: 4.9 }); ak(S, 'antrag_neu', { bid: p.id, art: w.produkt, betrag: w.betrag, lz: w.lz }); }
   if (v.typ === 'service') {
     const k = B.giroVon(S, p.id);
     if (v.sub === 'bar' && k) { if (B.B(S).kasse < w.betrag) log(S, 'Kasse leer'); else ak(S, 'kasse', { art: 'aus', konto: k.id, betrag: w.betrag }); }
     if (v.sub === 'karte' && k) ak(S, 'service', { art: 'karte_sperren', konto: k.id });
+    if (v.sub === 'zv') zvAnliegen(S, ZV.Z(S).anliegen.find(a => a.id === v.zvAnliegen));
     if (v.sub === 'dispo' && k) ak(S, 'service', { art: 'dispo', konto: k.id, wert: 1500 });
     if (v.sub === 'beschwerde' && k) ak(S, 'service', { art: 'gebuehr_erstatten', konto: k.id, wert: S.produkte.giro.gebuehr });
     if (v.sub === 'adresse' && k) ak(S, 'service', { art: 'adresse', konto: k.id, wert: (v.fakten.anliegen.text.match(/Adresse ist (.+?) in/) || [])[1] + '|53721 Siegburg' });
@@ -65,7 +67,26 @@ function buero(S) {
 function anrufe(S) { for (const a of S.anrufe.filter(x => x.status === 'klingelt' || x.status === 'aktiv')) { if (a.status === 'klingelt') A.aktion(S, 'anruf_annehmen', { id: a.id }); if (a.optionen && a.optionen.length) A.aktion(S, 'anruf_sagen', { id: a.id, text: a.optionen[0].text, opt: a.optionen[0].id }); A.aktion(S, 'anruf_beenden', { id: a.id }); } }
 
 // Schriftliche Kreditanfragen: Unterlagen anfordern und zum Termin einladen
+// Zahlungsverkehr wie ein sorgfältiger Spieler: Kontowechsel umsetzen, Anliegen richtig bearbeiten
+function zvAnliegen(S, a) {
+  if (!a || a.status !== 'offen') return; const k = B.konto(S, a.konto); const u = a.umsatz && k.umsaetze.find(x => x.id === a.umsatz);
+  if (a.art === 'ls_zurueck' && u) ak(S, 'zv_rueckgabe', { konto: k.id, umsatz: u.id, grund: 'autorisiert' });
+  if (a.art === 'ls_fremd' && u) { ak(S, 'zv_rueckgabe', { konto: k.id, umsatz: u.id, grund: 'unautorisiert' }); ak(S, 'zv_sperren', { konto: k.id, ci: u.ci, name: u.name }); }
+  if (a.art === 'ls_alt' && u) ak(S, 'zv_ablehnen', { konto: k.id, umsatz: u.id, text: 'Die 8-Wochen-Frist ist abgelaufen, bitte direkt beim Gläubiger reklamieren.' });
+  if (a.art === 'da_aendern') { const d = k.zv.da.find(x => x.id === a.wert.da); ak(S, 'zv_dauerauftrag', { konto: k.id, id: d.id, betrag: String(a.wert.betrag), tag: d.tag, ab: K.datum(a.wert.ab), zweck: d.zweck }); }
+  if (a.art === 'da_loeschen') ak(S, 'zv_dauerauftrag', { konto: k.id, id: a.wert.da, loeschen: true });
+  if (a.art === 'auszug') ak(S, 'zv_auszug', { konto: k.id, von: K.datum(S.zeit - 92 * K.TAG), bis: K.datum(S.zeit) });
+}
+function zv(S) {
+  const Z = ZV.Z(S);
+  for (const w of Z.wechsel) {
+    if (w.status === 'erfasst') ak(S, 'zkg_anfordern', { id: w.id });
+    if (w.status === 'liste') for (const x of w.liste) if (!x.erledigt && !x.weg) ak(S, 'zkg_umsetzen', { id: w.id, item: x.id, aktion: x.gekuendigt ? 'weg' : 'ok' });
+  }
+  for (const a of Z.anliegen.filter(a => a.status === 'offen' && a.kanal === 'mail')) zvAnliegen(S, a);
+}
 function post(S) {
+  zv(S);
   for (const v of FI.F(S).liste.filter(x => x.kanal === 'mail' && x.status === 'schriftlich' && !x.botGeschrieben)) {
     const m = S.mails.find(x => x.id === v.mail); if (!m) continue; v.botGeschrieben = true;
     A.aktion(S, 'mail_antwort', { id: m.id, text: 'Guten Tag, vielen Dank für Ihre Anfrage. Bitte schicken Sie mir Ihre Gehaltsabrechnungen und Kontoauszüge. Gern können Sie auch einen Termin in der Filiale wahrnehmen, ich freue mich auf Ihren Besuch.' });
