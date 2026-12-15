@@ -52,11 +52,12 @@ function wert(S, delta, grund) {
 function toast(S, app, titel, text, ref) { S.toasts.push({ id: nid(S), z: S.zeit, app, titel, text: text.length > 160 ? text.slice(0, 157) + '…' : text, ref }); if (S.toasts.length > 40) S.toasts.shift(); }
 
 // ---------- Nachrichten
-function mail(S, { von, an = 'MIL', cc = [], betreff, text, fall, optionen, anh, anhBeleg, ordner = 'posteingang', zeit, wichtig, still, kat }) {
+function mail(S, { von, an = 'MIL', cc = [], betreff, text, fall, optionen, anh, anhBeleg, anhRechnung, ordner = 'posteingang', zeit, wichtig, still, kat }) {
   const p = person(S, von);
   const m = { id: nid(S), ordner, von, vonName: p.name, vonMail: p.mail, kurz: p.kurz, an, cc, betreff, text, z: zeit != null ? zeit : S.zeit, gelesen: false, fall: fall || null, optionen: optionen || null, anh: anh || [], wichtig: !!wichtig, verlauf: [] };
   if (kat) m.kat = [].concat(kat);
   if (anhBeleg) m.anhBeleg = anhBeleg;
+  if (anhRechnung) m.anhRechnung = anhRechnung;
   S.mails.push(m);
   if (m.fall) akteEintrag(S, m.fall, { art: 'eingang', von, titel: betreff, text, mail: m.id });
   if (!still && m.z <= S.zeit + 1) toast(S, 'outlook', p.name, `${betreff}\n${text.replace(/<[^>]+>/g, ' ').slice(0, 120)}`, { mail: m.id });

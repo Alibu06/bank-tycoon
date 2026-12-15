@@ -93,3 +93,18 @@
 .bw-reiter{display:flex;gap:4px;margin-bottom:10px}.bw-reiter span{padding:6px 14px;border-radius:16px;background:#e4ebe8;cursor:pointer}.bw-reiter .on{background:#0f7a5a;color:#fff}
 .bo-f input:not([type=checkbox]),.bo-f select{max-width:420px;width:100%}
 .ac-app{color:#1f1f1f;background:#f0f0f0;font-family:"Segoe UI",sans-serif}.ac-app .ac-view{background:#5b5e62}
+
+/* ---------- Word: Briefbogen MKB nach DIN 5008 (Form B) */
+.druck { background: #fff; color: #1a1a1a; }
+.pbr { position: relative; width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 0 20mm 0 25mm; background: #fff; color: #1a1a1a; font: 11pt/1.4 Calibri, Carlito, 'Source Sans 3', Arial, sans-serif; }
+.pbr-falz { position: absolute; left: 5mm; width: 4mm; border-top: 1px solid #9aa3ad; } .pbr-falz.f1 { top: 105mm; } .pbr-falz.f2 { top: 210mm; } .pbr-falz.lo { top: 148.5mm; width: 6mm; }
+.pbr-kopf { height: 45mm; display: flex; justify-content: flex-end; align-items: flex-start; gap: 4mm; padding-top: 12mm; box-sizing: border-box; }
+.pbr-kopf img { height: 17mm; width: auto; order: 2; }
+.pbr-kopf div { order: 1; text-align: right; padding-top: 3mm; } .pbr-kopf b { display: block; color: #002B5C; font-size: 11pt; } .pbr-kopf span { display: block; color: #1A5FAB; font-size: 8.5pt; letter-spacing: .3px; }
+.pbr-abs { position: absolute; top: 45mm; left: 25mm; width: 85mm; font-size: 7pt; color: #555; border-bottom: .5px solid #888; padding-bottom: 1mm; white-space: nowrap; overflow: hidden; }
+.pbr-an { position: absolute; top: 50mm; left: 25mm; width: 85mm; min-height: 27mm; font-size: 11pt; line-height: 1.35; outline: none; }
+.pbr-info { position: absolute; top: 50mm; left: 125mm; width: 75mm; } .pbr-info table { border-collapse: collapse; font-size: 8.5pt; } .pbr-info td { padding: 0 3mm 0.6mm 0; vertical-align: top; } .pbr-info td:first-child { color: #5b6673; white-space: nowrap; }
+.pbr-txt { padding-top: 53mm; min-height: 150mm; } .pbr-txt p { margin: 0 0 4.2mm; } .pbr-txt [contenteditable] { outline: none; }
+.pbr-betr { font-weight: 700; margin-bottom: 8mm !important; }
+.pbr-fuss { position: absolute; left: 25mm; right: 20mm; bottom: 10mm; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6mm; border-top: 1.5px solid #002B5C; padding-top: 2.5mm; font-size: 7.5pt; color: #4a5666; line-height: 1.45; } .pbr-fuss b { color: #002B5C; }
+.pbr-mini { padding: 10px 12px; } .pbr-mini img { height: 22px; float: right; } .pbr-mini i { display: block; clear: both; height: 5px; background: #d9dee5; margin: 12px 0 0; width: 70%; } .pbr-mini i + i { width: 90%; margin-top: 8px; } .pbr-mini i + i + i { width: 55%; }

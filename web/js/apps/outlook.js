@@ -3,6 +3,7 @@
 // Rechtsklick-Menü (Kategorien, Kennzeichnen, Zurückstellen, Regeln), Entwürfe, Geplant, Kontakte und Kalender.
 import { App, api, esc, absatz, av, $ } from '../lib.js';
 import { sigHtml, mitSig } from './signatur.js';
+import { LOGO } from '../logos.js';
 import { kontaktKarten } from '../kontakt.js';
 import { i } from './ol-icons.js';
 
@@ -222,7 +223,7 @@ export default class Outlook extends App {
     return `<div class="olx-card" data-mid="${m.id}"><div class="olx-kopf">${av(m.kurz || kurzVon(m.vonName), ich ? 'MIL' : m.von)}<div class="olx-wer"><b><span data-karte="${esc(ich ? 'MIL' : m.von)}" class="kk-link">${esc(ich ? 'Aleksandar Milovanovic' : m.vonName)}</span></b> <span class="mu">&lt;${esc(ich ? 'aleksandar.milovanovic@mkb.de' : m.vonMail || '')}&gt;</span><br><span class="mu">${an}${cc}</span></div>
       <div class="olx-acts">${ich ? '' : `<span data-a="antworten" data-v="${m.id}" title="Antworten">${i('rep')}</span><span data-a="allen" data-v="${m.id}" title="Allen antworten">${i('repa')}</span>`}<span data-a="weiterleiten" data-v="${m.id}" title="Weiterleiten">${i('fwd')}</span><span data-a="ctxKarte" data-v="${m.id}" data-menu title="Weitere Aktionen">${i('more')}</span><span class="olx-dt" style="margin-left:6px">${m.wt} ${m.datum} ${m.zeit}</span></div></div>
       ${m.flag ? `<div class="olx-fl ${m.flag.ueber ? 'ueber' : ''}">${i(m.flag.ok ? 'check' : 'flagf', m.flag.ok ? '#56b06a' : null, 15)} ${esc(m.flag.txt)}</div>` : ''}${m.wichtig ? `<div class="olx-fl">${i('imp', null, 15)} Diese Nachricht wurde mit hoher Wichtigkeit gesendet.</div>` : ''}
-      ${anh}<div class="olx-txt ol-body">${mitSig(m.text, m.sig, absatz)}</div>${vorschlaege}
+      ${anh}<div class="olx-txt ol-body">${mitSig(m.text, m.sig, absatz)}${!ich && LOGO[m.von] ? `<div class="olx-siglogo"><img src="${LOGO[m.von]}" alt="" style="max-height:44px;max-width:180px;margin:4px 0 2px;background:#fff;padding:5px 8px;border-radius:4px"></div>` : ''}</div>${vorschlaege}
       ${ich || this.comp ? '' : `<div class="olx-kn"><span data-a="antworten" data-v="${m.id}">${i('rep')}Antworten</span><span data-a="allen" data-v="${m.id}">${i('repa')}Allen antworten</span><span data-a="weiterleiten" data-v="${m.id}">${i('fwd')}Weiterleiten</span></div>`}</div>`;
   }
   geplantHtml(g) {
@@ -620,7 +621,7 @@ export default class Outlook extends App {
     this.modus = v === 'kalender' ? 'kalender' : v === 'kontakte' ? 'kontakte' : null; this.comp = null; this.rtab = 'start';
     if (this.modus === 'kalender') await this.ladeKalender(); else { if (this.modus === 'kontakte') await this.ladePersonen(); this.render(); }
   }
-  a_anhang(v) { const [mid, k] = String(v).split(':').map(Number); const m = this.daten.find(x => x.id === mid); if (!m) return; if (m.xlAnh) return this.shell.oeffne('excel', { anhang: { m: m.id, i: k } }); if (m.anhBeleg && m.anhBeleg[k]) return this.shell.oeffne('acrobat', { beleg: m.anhBeleg[k] }); this.shell.hinweis(`Der Anhang „${m.anh[k]}“ lässt sich nicht öffnen.`); }
+  a_anhang(v) { const [mid, k] = String(v).split(':').map(Number); const m = this.daten.find(x => x.id === mid); if (!m) return; if (m.xlAnh) return this.shell.oeffne('excel', { anhang: { m: m.id, i: k } }); if (m.anhBeleg && m.anhBeleg[k]) return this.shell.oeffne('acrobat', { beleg: m.anhBeleg[k] }); if (m.anhRechnung && m.anhRechnung[k]) return this.shell.oeffne('acrobat', { rechnung: m.anhRechnung[k] }); this.shell.hinweis(`Der Anhang „${m.anh[k]}“ lässt sich nicht öffnen.`); }
   a_todo() { }
   a_vorgang() { }
   // ---------- Kalender wie im neuen Outlook: Ansichten, Mini-Kalender, eigene und freigegebene Kalender, geteilte Ansicht

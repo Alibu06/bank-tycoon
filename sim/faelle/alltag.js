@@ -25,7 +25,7 @@ const finanzamt = {
 const phishing = {
   typ: 'phishing', kat: 'kunden', pool: { gewicht: 0.7, abstand: 14, wenn: S => S.buerger.filter(p => p.kunde).length >= 6 },
   start(S, h) {
-    const r = h.r; const p = kunde(S, r, p => B.giroVon(S, p.id).saldo > 800); if (!p) return null; const k = B.giroVon(S, p.id);
+    const r = h.r; const p = kunde(S, r, p => B.giroVon(S, p.id).saldo > 800 && !(B.giroVon(S, p.id).sperren || []).length); if (!p) return null; const k = B.giroVon(S, p.id);
     const betrag = Math.round(Math.min(k.saldo * 0.8, r.int(700, 2900)) / 10) * 10;
     const f = C.neuerFall(S, 'phishing', `Betrug am Telefon: ${p.v} ${p.n}`, { p: p.id, k: k.id, betrag }, 'kunden'); h = h.mit(f);
     B.umsatz(S, k, -betrag, `ECHTZEITÜBERWEISUNG AN ${r.pick(['LT', 'NL', 'FR'])}${r.int(10, 99)} ... (FREIGEGEBEN PER pushTAN)`, 'extern');

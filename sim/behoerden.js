@@ -102,7 +102,7 @@ const HAFTUNG = {
 function pruefen(S) {
   for (const f of S.faelle.filter(f => f.status === 'offen' && f.daten.sichern > 0 && !f.daten.verletzt && HAFTUNG[f.typ])) {
     const k = B.konto(S, f.daten.k); if (!k) continue;
-    if (k.saldo >= f.daten.sichern - 0.01) continue;
+    if (k.saldo >= f.daten.sichern - 25) continue; // Kontoführungsentgelte bleiben außen vor
     const x = r2(f.daten.sichern - Math.max(0, k.saldo)); f.daten.verletzt = x; const hf = HAFTUNG[f.typ];
     // Die Behörde merkt es nicht sofort, sondern ein paar Tage später
     C.spaeter(S, C.R(S).int(60 * 24 * 2, 60 * 24 * 6), 'behoerde', { art: 'haftung', fall: f.id });

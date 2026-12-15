@@ -147,11 +147,11 @@ function unterlagenAnfordern(S, { liste }) {
   return { ok: true };
 }
 const BELEGNAME = { ausweis: 'Personalausweis', gehalt: 'Gehaltsabrechnungen (3 Monate)', kontoauszug: 'Kontoauszüge (3 Monate)', expose: 'Exposé und Grundbuchauszug', bwa: 'aktuelle BWA', jahresabschluss: 'Jahresabschluss', bareinzahlung: 'Bargeld (Einzahlung)' };
-function uebergeben(S, v, liste) { for (const d of liste) if (!v.uebergeben.includes(d)) { v.uebergeben.push(d); require('./belege.js').erzeugen(S, v, d); } }
+function uebergeben(S, v, liste) { const ids = {}; for (const d of liste) if (!v.uebergeben.includes(d)) { v.uebergeben.push(d); const b = require('./belege.js').erzeugen(S, v, d); const l = [].concat(b || []); if (l.length) ids[d] = l[0].id; } return ids; }
 function nachreichen(S, v) {
   const p = C.buerger(S, v.bid); if (!v.nachreichen || !v.nachreichen.length) return;
-  uebergeben(S, v, v.nachreichen);
-  C.mail(S, { von: 'b:' + v.bid, betreff: 'Unterlagen', text: `Guten Tag Herr Milovanovic,\n\nwie besprochen hier die fehlenden Unterlagen: ${v.nachreichen.map(d => BELEGNAME[d]).join(', ')}.\n\nViele Grüße\n${p.v} ${p.n}`, anh: v.nachreichen.map(d => BELEGNAME[d] + '.pdf') });
+  const ids = uebergeben(S, v, v.nachreichen);
+  C.mail(S, { von: 'b:' + v.bid, betreff: 'Unterlagen', text: `Guten Tag Herr Milovanovic,\n\nwie besprochen hier die fehlenden Unterlagen: ${v.nachreichen.map(d => BELEGNAME[d]).join(', ')}.\n\nViele Grüße\n${p.v} ${p.n}`, anh: v.nachreichen.map(d => BELEGNAME[d] + '.pdf'), anhBeleg: v.nachreichen.map(d => ids[d] || null) });
   v.nachreichen = [];
 }
 

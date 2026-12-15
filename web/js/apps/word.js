@@ -18,7 +18,7 @@ export const VORLAGEN = {
 
 export function briefHtml({ an = [], info = [], betreff = '', body = '', edit = false }) {
   const ce = edit ? ' contenteditable="true" spellcheck="true"' : '';
-  return `<div class="pbr"><div class="pbr-kopf"><img src="img/mkb.png" alt="MKB"><div><b>Milovanovic Kreditbank AG</b><span>Sicher. Digital. Persönlich.</span></div></div>
+  return `<div class="pbr"><i class="pbr-falz f1"></i><i class="pbr-falz f2"></i><i class="pbr-falz lo"></i><div class="pbr-kopf"><img src="img/mkb.png" alt="MKB"><div><b>Milovanovic Kreditbank AG</b><span>Sicher. Digital. Persönlich.</span></div></div>
   <div class="pbr-abs">Milovanovic Kreditbank AG · Kaiserstraße 12 · 53721 Siegburg</div>
   <div class="pbr-an" data-f="an"${ce}>${an.join('<br>')}</div>
   <div class="pbr-info"><table>${info.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>
@@ -43,12 +43,12 @@ class Word extends App {
       <div class="bar"><span class="f">Calibri</span><span class="f">11</span><span class="sep"></span><button class="wd-b" data-a="fett"><b>F</b></button><button class="wd-b" data-a="kursiv"><i>K</i></button><button class="wd-b" data-a="unter"><u>U</u></button><span class="sep"></span>
       ${d.status === 'versendet' ? '' : '<button class="btn" data-a="speichern">Speichern</button><button class="btn pri" data-a="senden">Unterschreiben und zur Post</button>'}<button class="btn" data-a="zurueck">Schließen</button></div></div>
       <div class="wd-doc" style="overflow:auto;padding:18px 0 40px;display:block" data-s="doc"><div class="druck" style="width:210mm;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.6)">${d.html}</div></div>
-      <div class="wd-st"><span>Seite 1 von 1</span><span>Deutsch (Deutschland)</span><span style="margin-left:auto">${esc(d.vorlageName || '')} · Vorlage KPB_RSK_Brief.dotx</span><span>100 %</span></div></div>`);
+      <div class="wd-st"><span>Seite 1 von 1</span><span>Deutsch (Deutschland)</span><span style="margin-left:auto">${esc(d.vorlageName || '')} · Vorlage MKB_Briefbogen.dotx</span><span>100 %</span></div></div>`);
   }
   startHtml() {
     const v = Object.entries(VORLAGEN);
-    return `<div class="wd-bs"><div class="wd-bsn"><b>Word</b><div class="on">⌂ Start</div><div>📄 Neu</div><div>📂 Öffnen</div></div><div class="wd-bsm"><h2>Guten Tag, Aleksandar</h2><div class="k">Neu aus Vorlage (Geschäftszimmer)</div>
-      <div class="wd-tpl">${v.map(([k, t]) => `<div data-a="vorlage" data-v="${k}"><div class="pv"><div class="pbr-mini"><img src="img/logo.jpg"><i></i><i></i><i></i></div></div><b>${esc(t.titel)}</b><small>${esc(t.info)}</small></div>`).join('')}</div>
+    return `<div class="wd-bs"><div class="wd-bsn"><b>Word</b><div class="on">⌂ Start</div><div>📄 Neu</div><div>📂 Öffnen</div></div><div class="wd-bsm"><h2>Guten Tag, Aleksandar</h2><div class="k">Neu aus Vorlage (MKB)</div>
+      <div class="wd-tpl">${v.map(([k, t]) => `<div data-a="vorlage" data-v="${k}"><div class="pv"><div class="pbr-mini"><img src="img/mkb.png"><i></i><i></i><i></i></div></div><b>${esc(t.titel)}</b><small>${esc(t.info)}</small></div>`).join('')}</div>
       <div class="k">Zuletzt verwendet</div><table class="wd-rec"><tr><th>Name</th><th>Status</th><th>Geändert</th></tr>${this.daten.dokumente.map(d => `<tr data-a="oeffneDok" data-v="${d.id}"><td>📄 ${esc(d.titel)}</td><td>${d.status === 'versendet' ? 'versendet' : 'Entwurf'}</td><td>${esc(d.datum)}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">Noch keine Dokumente.</td></tr>'}</table></div></div>`;
   }
   async a_vorlage(v) {

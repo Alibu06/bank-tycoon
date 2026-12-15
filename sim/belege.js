@@ -93,4 +93,6 @@ function handelsregister(S, suche) {
   return out.slice(0, 20);
 }
 
-module.exports = { L, beleg, erzeugen, schufa, handelsregister };
+// Schriftstück im Stil „amtlich“ (Behörde, Notar, Prüfer, Vertrag), öffnet in Acrobat
+function amtlich(S, kunde, titel, inhalt, meta = {}) { return neu(S, kunde, 'amtlich', titel, inhalt, { producer: 'Adobe PDF Library 23.1', creator: 'Microsoft® Word für Microsoft 365', erstellt: K.datum(S.zeit), geaendert: '—', ...meta }); }
+module.exports = { L, beleg, erzeugen, schufa, handelsregister, amtlich };

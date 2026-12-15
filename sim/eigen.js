@@ -30,7 +30,7 @@ function rechnung(S, von, { betrag, text, positionen, fehlerArt = null, soll = n
   const brutto = r2(betrag); const netto = von === 'telekom' || von === 'rhenag' ? r2(brutto / 1.19) : r2(brutto / 1.19);
   const x = { id: C.nid(S), von, nr, datum: S.zeit, faellig: S.zeit + faelligTage * K.TAG, betrag: brutto, netto, ust: r2(brutto - netto), text, positionen: positionen || [[text, 1, netto]], status: 'offen', fehlerArt, soll: soll != null ? r2(soll) : brutto, mahnstufe: 0 };
   e.rechnungen.push(x); if (e.rechnungen.length > 600) e.rechnungen.splice(0, e.rechnungen.length - 600);
-  if (!still) C.mail(S, { von: ABSENDER[von] || 'x:portal', betreff: `Rechnung ${nr}`, text: `Sehr geehrte Damen und Herren,\n\nanbei erhalten Sie unsere Rechnung ${nr} über ${eur(brutto)}.\n${text}\n\nZahlbar bis ${K.datum(x.faellig)} ohne Abzug.\n\nMit freundlichen Grüßen`, anh: [`Rechnung_${nr}.pdf`], kat: 'Eingangsrechnung' });
+  if (!still) C.mail(S, { von: ABSENDER[von] || 'x:portal', betreff: `Rechnung ${nr}`, text: `Sehr geehrte Damen und Herren,\n\nanbei erhalten Sie unsere Rechnung ${nr} über ${eur(brutto)}.\n${text}\n\nZahlbar bis ${K.datum(x.faellig)} ohne Abzug.\n\nMit freundlichen Grüßen`, anh: [`Rechnung_${nr}.pdf`], anhRechnung: [x.id], kat: 'Eingangsrechnung' });
   return x;
 }
 

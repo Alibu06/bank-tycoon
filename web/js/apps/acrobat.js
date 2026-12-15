@@ -1,5 +1,6 @@
 // Adobe Acrobat: Kundenunterlagen und Eingangsrechnungen ansehen, Dokumenteigenschaften prüfen (Belegprüfung)
 import { App, api, esc } from '../lib.js';
+import { FIRMA, firmaLogo, logoFuer } from '../logos.js';
 
 const eur = (x, d = 2) => (x == null || isNaN(x) ? '—' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' €');
 const nl = t => esc(t).replace(/\n/g, '<br>');
@@ -46,12 +47,18 @@ function bwa(b) {
   <div style="position:absolute;bottom:30px;left:52px;color:#777;font-size:10.5px">Erstellt durch die Steuerberatung. Vorläufig, ohne Abschlussbuchungen.</div></div>`;
 }
 function rechnung(b) {
-  const i = b.inhalt;
-  return `<div class="ac-seite"><div style="display:flex;justify-content:space-between"><div><b style="font-size:15px">${esc(i.absender)}</b><br><span style="color:#555">${esc(i.absMail || '')}</span></div><div style="text-align:right"><b style="font-size:18px">Rechnung</b><br>Nr. ${esc(i.nr)}<br>Datum ${esc(i.datumText)}</div></div>
-  <div style="margin:26px 0">${esc(i.empf.name)}<br>${esc(i.empf.strasse || 'Kaiserstraße 12')}<br>${esc(i.empf.plz || '53721')} ${esc(i.empf.ort || 'Siegburg')}</div>
+  const i = b.inhalt; const f = FIRMA[i.von] || { name: i.absender }; const lg = firmaLogo(i.von);
+  const e = i.empf || {}; const ort = /^\d{5}/.test(e.ort || '') ? e.ort : `${e.plz || '53721'} ${e.ort || 'Siegburg'}`;
+  return `<div class="ac-seite" style="position:relative;font-family:Arial,Helvetica,sans-serif;font-size:12.5px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;min-height:70px">${lg ? `<img src="${lg}" style="max-height:62px;max-width:230px;object-fit:contain">` : `<b style="font-size:16px">${esc(f.name)}</b>`}<div style="text-align:right;font-size:10.5px;color:#444;line-height:1.45"><b style="color:#222">${esc(f.name)}</b><br>${esc(f.adr || '')}${f.tel ? `<br>Tel. ${esc(f.tel)}` : ''}${i.absMail ? `<br>${esc(i.absMail)}` : ''}</div></div>
+  <div style="margin-top:26px;font-size:8.5px;color:#666;text-decoration:underline">${esc(f.name)} · ${esc(f.adr || '')}</div>
+  <div style="display:flex;justify-content:space-between;margin-top:4px"><div style="line-height:1.45">${esc(e.name || 'MKB Milovanovic Kreditbank')}<br>z. Hd. Herrn Aleksandar Milovanovic<br>${esc(e.strasse || 'Kaiserstraße 12')}<br>${esc(ort)}</div>
+   <table style="width:auto;font-size:11.5px"><tr><td style="color:#555;padding:1px 10px 1px 0">Rechnungsnr.</td><td><b>${esc(i.nr)}</b></td></tr><tr><td style="color:#555;padding:1px 10px 1px 0">Datum</td><td>${esc(i.datumText)}</td></tr><tr><td style="color:#555;padding:1px 10px 1px 0">Kundennr.</td><td>${esc('K-' + String([...String(i.von || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 900000, 7) + 100000))}</td></tr><tr><td style="color:#555;padding:1px 10px 1px 0">Fällig</td><td>${esc(i.faelligText)}</td></tr></table></div>
+  <h2 style="font-size:18px;margin:26px 0 12px">Rechnung</h2>
   <table><tr><th>Leistung</th><th class="r">Menge</th><th class="r">Netto</th></tr>${(i.positionen || []).map(p => `<tr><td>${esc(p[0])}</td><td class="r">${p[1]}</td><td class="r">${eur(p[2])}</td></tr>`).join('')}
    <tr class="lin"><td colspan="2">Summe netto</td><td class="r">${eur(i.netto)}</td></tr><tr><td colspan="2">zzgl. 19 % USt.</td><td class="r">${eur(i.ust)}</td></tr><tr class="lin"><td colspan="2"><b>Rechnungsbetrag</b></td><td class="r"><b>${eur(i.betrag)}</b></td></tr></table>
-  <p style="margin-top:22px">${nl(i.text || '')}</p><p>Zahlbar bis ${esc(i.faelligText)} ohne Abzug.</p></div>`;
+  <p style="margin-top:22px">${nl(i.text || '')}</p><p>Bitte überweisen Sie den Betrag bis ${esc(i.faelligText)} ohne Abzug unter Angabe der Rechnungsnummer.</p>
+  <div style="position:absolute;bottom:26px;left:52px;right:52px;border-top:1px solid #bbb;padding-top:6px;display:grid;grid-template-columns:1.2fr 1.3fr 1fr;gap:12px;font-size:9px;color:#555;line-height:1.4"><div><b>${esc(f.name)}</b><br>${esc(f.adr || '')}</div><div>Bankverbindung<br>${esc(f.bank || '—')}</div><div>USt-IdNr. ${esc(f.ust || '—')}<br>${esc(f.reg || '')}</div></div></div>`;
 }
 function bar(b) { return `<div class="ac-seite scan"><b>Einzahlungsbeleg (Kasse)</b><p>Betrag: <b>${eur(b.inhalt.betrag, 0)}</b></p><p>Stückelung: ${esc(b.inhalt.stueckelung)}</p><p style="color:#666">Herkunft der Mittel: ________________________</p></div>`; }
 function lebenslauf(b) {
@@ -72,7 +79,7 @@ function amtlich(b) {
   const i = b.inhalt;
   const siegel = i.siegel ? `<div style="position:absolute;right:70px;bottom:96px;width:92px;height:92px;border:2px solid #4a5a8c;border-radius:50%;color:#4a5a8c;font-size:8.5px;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(-12deg);opacity:.75;line-height:1.2">${esc(i.siegel)}<br>★</div>` : '';
   return `<div class="ac-seite" style="position:relative;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.45">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #999;padding-bottom:8px"><div>${i.wappen ? '<div style="font-size:11px;color:#333">' + esc(i.wappen) + '</div>' : ''}<b style="font-size:15px">${esc(i.behoerde)}</b><div style="color:#444">${esc(i.adresse || '')}</div></div><div style="text-align:right;color:#444;font-size:11.5px">${(i.kopfRechts || []).map(esc).join('<br>')}</div></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #999;padding-bottom:8px"><div style="display:flex;gap:12px;align-items:center">${(i.logo !== undefined ? i.logo : logoFuer(i.behoerde)) ? `<img src="${i.logo || logoFuer(i.behoerde)}" style="max-height:58px;max-width:170px;object-fit:contain">` : ''}<div>${i.wappen ? '<div style="font-size:11px;color:#333">' + esc(i.wappen) + '</div>' : ''}<b style="font-size:15px">${esc(i.behoerde)}</b><div style="color:#444">${esc(i.adresse || '')}</div></div></div><div style="text-align:right;color:#444;font-size:11.5px">${(i.kopfRechts || []).map(esc).join('<br>')}</div></div>
   ${i.an ? `<div style="margin:18px 0 0;font-size:11.5px;color:#333;white-space:pre-line">${esc(i.an)}</div>` : ''}
   <h2 style="font-size:16px;margin:22px 0 4px;letter-spacing:.3px">${esc(i.titel)}</h2>${i.untertitel ? `<div style="color:#333;margin-bottom:12px">${esc(i.untertitel)}</div>` : ''}
   ${(i.absaetze || []).map(a => a.startsWith('# ') ? `<div style="font-weight:700;margin:12px 0 4px">${esc(a.slice(2))}</div>` : a.startsWith('| ') ? `<div style="margin:2px 0 2px 18px">${esc(a.slice(2))}</div>` : `<p style="margin:0 0 9px;text-align:justify">${esc(a)}</p>`).join('')}

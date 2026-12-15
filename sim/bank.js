@@ -181,6 +181,8 @@ function rateEinziehen(S, kr, r) {
   if (kr.ausfall && !kr.ratenpause) { kr.rueckstand++; kr.rueckBetrag = r2(kr.rueckBetrag + rate); kr.status = kr.status === 'gekuendigt' ? 'gekuendigt' : 'rueckstand'; guv(S, 'zinsertrag', zins); kr.rest = r2(kr.rest + zins); C.toast(S, 'bankos', 'Rückstand', `Darlehen ${kr.nr}: Rate ${rate.toLocaleString('de-DE')} € nicht eingegangen (${kr.rueckstand}. Rate)`, { kredit: kr.id }); return; }
   if (kr.ratenpause) { kr.ratenpause--; guv(S, 'zinsertrag', zins); kr.rest = r2(kr.rest + zins); return; }
   const g = giroVon(S, kr.kunde);
+  // Gesperrtes Girokonto: die Rate geht nur aus dem verfügbaren Betrag, sonst Rückstand
+  if (g && g.sperren && g.sperren.length && require('./behoerden.js').verfuegbar(g) < rate) { kr.rueckstand++; kr.rueckBetrag = r2(kr.rueckBetrag + rate); if (kr.status === 'laufend') kr.status = 'rueckstand'; guv(S, 'zinsertrag', zins); kr.rest = r2(kr.rest + zins); return; }
   if (g) umsatz(S, g, -rate, `Rate Darlehen ${kr.nr}`, 'intern'); else B(S).bundesbank = r2(B(S).bundesbank + rate);
   guv(S, 'zinsertrag', zins); kr.rest = r2(kr.rest + zins - rate);
   if (kr.rest <= 0.5) { kr.rest = 0; kr.status = 'getilgt'; kr.ende = S.zeit; }
