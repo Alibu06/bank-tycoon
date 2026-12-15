@@ -68,7 +68,8 @@ function mail(S, { von, an = 'MIL', cc = [], betreff, text, fall, optionen, anh,
   if (!still && m.z <= S.zeit + 1) toast(S, 'outlook', p.name, `${betreff}\n${text.replace(/<[^>]+>/g, ' ').slice(0, 120)}`, { mail: m.id });
   return m;
 }
-function gesendet(S, { an, betreff, text, fall, bezug, xl }) { const m = { id: nid(S), ordner: 'gesendet', von: 'MIL', vonName: D.ICH.name, vonMail: D.ICH.mail, an, cc: [], betreff, text, z: S.zeit, gelesen: true, fall: fall || null, bezug: bezug || null, verlauf: [] }; if (xl && xl.length) { m.xl = xl; m.anh = xl.map(x => x.name); } S.mails.push(m); if (fall) akteEintrag(S, fall, { art: 'ausgang', von: 'MIL', titel: betreff, text, mail: m.id }); gedaechtnis(S, an, `Mail von dir: ${betreff}`); return m; }
+function gesendet(S, { an, betreff, text, fall, bezug, xl, belege }) { const m = { id: nid(S), ordner: 'gesendet', von: 'MIL', vonName: D.ICH.name, vonMail: D.ICH.mail, an, cc: [], betreff, text, z: S.zeit, gelesen: true, fall: fall || null, bezug: bezug || null, verlauf: [] }; if (xl && xl.length) { m.xl = xl; m.anh = xl.map(x => x.name); }
+  if (belege && belege.length) { const xs = m.anh || []; m.anh = [...xs, ...belege.map(b => b.titel + '.pdf')]; m.anhBeleg = [...xs.map(() => null), ...belege.map(b => b.id)]; } S.mails.push(m); if (fall) akteEintrag(S, fall, { art: 'ausgang', von: 'MIL', titel: betreff, text, mail: m.id }); gedaechtnis(S, an, `Mail von dir: ${betreff}`); return m; }
 function akteEintrag(S, fid, e) { const f = S.faelle.find(x => x.id === fid); if (!f) return; f.akte = f.akte || []; if (e.mail && f.akte.some(a => a.mail === e.mail)) return; f.akte.push({ z: S.zeit, ...e, text: (e.text || '').slice(0, 1500) }); }
 function gedaechtnis(S, key, text) { if (!key || key === 'MIL') return; S.gedaechtnis = S.gedaechtnis || {}; const g = S.gedaechtnis[key] = S.gedaechtnis[key] || []; g.push({ z: S.zeit, text: String(text).slice(0, 200) }); if (g.length > 12) g.shift(); }
 

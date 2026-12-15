@@ -11,9 +11,10 @@ const PROGRAMME = {
   acrobat: { titel: 'Adobe Acrobat', icon: 'acrobat', modul: './apps/acrobat.js', pos: [200, 30, 1300, 900] },
   word: { titel: 'Word', icon: 'word', modul: './apps/word.js', pos: [260, 40, 1150, 900] },
   excel: { titel: 'Excel', icon: 'excel', modul: './apps/excel.js', pos: [120, 30, 1560, 900] },
+  explorer: { titel: 'Explorer', icon: 'explorer', modul: './apps/explorer.js', pos: [180, 70, 1180, 720] },
   anruf: { titel: 'Anruf', icon: 'teams', modul: './apps/anruf.js', pos: [560, 120, 640, 640] },
 };
-const TASKLEISTE = ['filiale', 'bankos', 'edge', 'outlook', 'teams', 'acrobat', 'word', 'excel'];
+const TASKLEISTE = ['explorer', 'filiale', 'bankos', 'edge', 'outlook', 'teams', 'acrobat', 'word', 'excel'];
 
 class Shell {
   constructor() {

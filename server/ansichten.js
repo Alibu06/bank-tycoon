@@ -15,6 +15,7 @@ function signaturen(S) {
     filiale: f.warte.join('.') + ':' + (a ? a.id + '/' + a.dialog.length + '/' + a.uebergeben.length + (a.dialog.length ? a.dialog[a.dialog.length - 1].text.length : 0) : '') + ':' + f.liste.length + ':' + Math.floor(K.minDesTages(S.zeit) / 5),
     bankos: require('./bankansicht.js').signatur(S),
     extranet: AU.A(S).meldungen.map(m => m.status[0] + m.versuche).join('') + ':' + (AU.A(S).mvp.kapitalplanung ? 1 : 0) + ':' + K.tagIndex(S.zeit),
+    dateien: (S.dokumente || []).map(d => d.id + (d.status || '')[0]).join('.') + ':' + require('../sim/belege.js').L(S).filter(b => b.export && !b.geloescht).map(b => b.id + '/' + (b.z || 0)).join('.') + ':' + require('../sim/excel.js').liste(S).map(x => x.id + '/' + x.geaendert).join('.'),
     word: (S.dokumente || []).length + ':' + (S.dokumente || []).filter(d => d.status === 'versendet').length,
     ausbau: (S.ausbauSig || 0) + ':' + S.phase + ':' + K.tagIndex(S.zeit),
   };
@@ -79,4 +80,12 @@ function kalender(S, von) {
 }
 function word(S) { return { dokumente: (S.dokumente || []).slice().reverse().map(d => ({ ...d, datum: K.datum(d.z) + ' ' + K.uhr(d.z) })), bank: D.BANK, ich: D.ICH, heute: K.datum(S.zeit), heuteLang: K.datumLang(S.zeit).replace(/^\w+, /, '') }; }
 
-module.exports = { signaturen, sigDaten, personKarte, personStatus, kontaktKarte, outlook, teams, anrufe, anrufliste, personen, kalender, word };
+// Explorer: eigene Dateien (Word-Dokumente, als PDF gespeicherte Dokumente, Excel-Mappen)
+function dateien(S) {
+  const BL = require('../sim/belege.js'); const XL = require('../sim/excel.js'); const out = [];
+  for (const d of S.dokumente || []) out.push({ id: 'd' + d.id, name: d.titel + '.docx', typ: 'docx', z: d.z, ref: { dok: d.id }, groesse: Math.round(String(d.inhalt || '').length / 40 + 18) });
+  for (const b of BL.L(S)) if (b.export && !b.geloescht) out.push({ id: 'b' + b.id, name: b.titel + '.pdf', typ: 'pdf', z: b.z, ref: { beleg: b.id }, groesse: Math.round(String(b.inhalt.html || '').length / 30 + 60) });
+  for (const x of XL.liste(S)) out.push({ id: 'x' + x.id, name: x.name + '.xlsx', typ: 'xlsx', z: x.geaendert, ref: { xl: x.id }, groesse: 12 + x.blaetter * 6 });
+  return { dateien: out.sort((a, b) => b.z - a.z).map(x => ({ ...x, datum: K.datum(x.z) + ' ' + K.uhr(x.z) })) };
+}
+module.exports = { signaturen, sigDaten, personKarte, personStatus, kontaktKarte, outlook, teams, anrufe, anrufliste, personen, kalender, word, dateien };

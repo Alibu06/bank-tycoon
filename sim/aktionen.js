@@ -35,24 +35,26 @@ const AKTIONEN = {
   mail_markieren(S, d) { return OL.markieren(S, d); },
   mail_regel(S, d) { return OL.regel(S, d); },
   mail_kategorien(S, d) { return OL.kategorien(S, d); },
-  mail_antwort(S, { id, text, opt, anh, cc, wichtig, kat, sig }) {
+  mail_antwort(S, { id, text, opt, anh, cc, wichtig, kat, sig, dateien }) {
     const m = S.mails.find(x => x.id === id); if (!m) return fehler('Mail nicht gefunden');
     const xl = require('./excel.js').anhaengen(S, anh);
-    const g = C.gesendet(S, { an: m.von, betreff: 'AW: ' + m.betreff.replace(/^(AW: )+/, ''), text, fall: m.fall, bezug: m.id, xl });
+    const belege = pdfAnhaenge(S, dateien);
+    const g = C.gesendet(S, { an: m.von, betreff: 'AW: ' + m.betreff.replace(/^(AW: )+/, ''), text, fall: m.fall, bezug: m.id, xl, belege });
     OL.zusatz(S, g, { cc, wichtig, kat }); if (sig === false) g.ohneSig = true;
     m.verlauf.push({ von: 'MIL', text, z: S.zeit }); m.beantwortet = S.zeit;
     const optionen = m.optionen; antwortVermerken(S, 'mail', id);
     if (opt && m.fall) F.option(S, m.fall, opt, { quelle: 'mail', ref: id, text });
     else if (optionen && !opt) m.optionen = optionen;
-    F.ereignis(S, { typ: 'mail_an', an: m.von, text, betreff: m.betreff, bezug: m.id, opt: opt || null, xl });
+    F.ereignis(S, { typ: 'mail_an', an: m.von, text, betreff: m.betreff, bezug: m.id, opt: opt || null, xl, belege: belege.map(b => b.id) });
     OL.ccEreignisse(S, g, { text, betreff: m.betreff, xl });
     return { gesendet: g.id };
   },
-  mail_neu(S, { an, betreff, text, anh, cc, wichtig, kat, sig }) {
+  mail_neu(S, { an, betreff, text, anh, cc, wichtig, kat, sig, dateien }) {
     if (!an) return fehler('Kein Empfänger');
     const xl = require('./excel.js').anhaengen(S, anh);
-    const g = C.gesendet(S, { an, betreff, text, xl }); OL.zusatz(S, g, { cc, wichtig, kat }); if (sig === false) g.ohneSig = true;
-    F.ereignis(S, { typ: 'mail_an', an, text, betreff, xl });
+    const belege = pdfAnhaenge(S, dateien);
+    const g = C.gesendet(S, { an, betreff, text, xl, belege }); OL.zusatz(S, g, { cc, wichtig, kat }); if (sig === false) g.ohneSig = true;
+    F.ereignis(S, { typ: 'mail_an', an, text, betreff, xl, belege: belege.map(b => b.id) });
     OL.ccEreignisse(S, g, { text, betreff, xl });
     return { gesendet: g.id };
   },
@@ -150,6 +152,24 @@ const AKTIONEN = {
   // ---------- Excel / Word
   xl_speichern(S, d) { return require('./excel.js').speichern(S, d); },
   xl_loeschen(S, d) { return require('./excel.js').loeschen(S, d); },
+  // Word-Dokument als PDF speichern (landet im Explorer unter Dokumente, kann an Mails gehängt werden)
+  dokument_pdf(S, { id, name }) {
+    const d = (S.dokumente || []).find(x => x.id === +id); if (!d) return fehler('Erst speichern.');
+    const kunde = /^b:(\d+)$/.test(d.an || '') ? +d.an.slice(2) : null;
+    const nm = String(name || d.titel).replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) || 'Dokument';
+    const b = require('./belege.js'); const alt = b.L(S).find(x => x.art === 'dokument' && x.dok === d.id && x.titel === nm && !x.geloescht);
+    const html = String(d.inhalt || '').replace(/ contenteditable="true"/g, '').replace(/ spellcheck="true"/g, '');
+    if (alt) { alt.inhalt = { html }; alt.z = S.zeit; return { ok: true, id: alt.id, name: nm + '.pdf' }; }
+    const n = b.L(S); const x = { id: C.nid(S), kunde, art: 'dokument', titel: nm, z: S.zeit, inhalt: { html }, meta: { producer: 'Microsoft® Word für Microsoft 365', creator: 'Microsoft® Word für Microsoft 365', erstellt: require('./kalender.js').datum(S.zeit) }, dok: d.id, export: true };
+    n.push(x); return { ok: true, id: x.id, name: nm + '.pdf' };
+  },
+  datei_loeschen(S, { id }) {
+    const t = String(id || ''); const n = +t.slice(1);
+    if (t[0] === 'b') { const b = require('./belege.js').beleg(S, n); if (b && b.export) b.geloescht = true; }
+    if (t[0] === 'd') S.dokumente = (S.dokumente || []).filter(d => d.id !== n || d.status === 'versendet');
+    if (t[0] === 'x') require('./excel.js').loeschen(S, { id: n });
+    return { ok: true };
+  },
   dokument(S, { id, titel, vorlage, an, inhalt, senden, vorgang }) {
     S.dokumente = S.dokumente || [];
     let d = id && S.dokumente.find(x => x.id === id);
@@ -183,4 +203,6 @@ function aktion(S, typ, daten = {}) {
   const fn = AKTIONEN[typ]; if (!fn) return fehler('Unbekannte Aktion ' + typ);
   return fn(S, daten) || {};
 }
+// Exportierte PDFs (eigene Dokumente) als Mail-Anhang
+function pdfAnhaenge(S, ids) { const BL = require('./belege.js'); return (ids || []).map(id => BL.beleg(S, id)).filter(b => b && b.export && !b.geloescht).slice(0, 5); }
 module.exports = { aktion, AKTIONEN, buergerFall };

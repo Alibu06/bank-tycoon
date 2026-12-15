@@ -1067,7 +1067,8 @@ svg.fi { width: 20px; height: 20px; flex: none; display: block; }
 .olx-chint { font-size: 11.5px; margin-top: 8px; }
 .olx-orig { margin-top: 12px; border-top: 1px solid #3d3d3d; padding-top: 10px; color: #a8a8a8; cursor: pointer; } .olx-orig:hover { color: #ddd; }
 .olx-zit { margin-left: 0; border-left: 3px solid #444; padding-left: 12px; color: #bbb; }
-.olx-wahl { margin-top: 8px; background: #1f1f1f; border: 1px solid #3d3d3d; border-radius: 6px; padding: 6px; max-width: 420px; }
+.olx-wahl { margin-top: 8px; background: #1f1f1f; border: 1px solid #3d3d3d; border-radius: 6px; padding: 6px; max-width: 620px; }
+.olx-wahl > div { white-space: nowrap; }
 .olx-wahl > div { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 4px; cursor: pointer; } .olx-wahl > div:hover { background: #2e2e2e; } .olx-wahl > .mu { cursor: default; font-size: 12px; } .olx-wahl > .mu:hover { background: none; }
 /* Menüs */
 .olx-menu { position: absolute; background: #2c2c2c; border: 1px solid #454545; border-radius: 8px; box-shadow: 0 12px 30px #000c; padding: 4px; font-size: 13.5px; width: 250px; z-index: 30; }

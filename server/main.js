@@ -149,6 +149,7 @@ const GET = {
   '/api/personen': () => AN.personen(S),
   '/api/kalender': q => AN.kalender(S, q.von),
   '/api/word': () => AN.word(S),
+  '/api/dateien': () => AN.dateien(S),
   '/api/geplant': () => ({ liste: [], vorschlag: null, dienstzeit: true }),
   '/api/xl': () => ({ dateien: require('../sim/excel.js').liste(S), heute: S.zeit }),
   '/api/xl/datei': q => require('../sim/excel.js').datei(S, q.id) || { fehler: 'Datei nicht gefunden' },

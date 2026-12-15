@@ -6,6 +6,10 @@ import { sigHtml, mitSig } from './signatur.js';
 import { LOGO } from '../logos.js';
 import { kontaktKarten } from '../kontakt.js';
 import { i } from './ol-icons.js';
+// Anhänge aus „Dieser PC › Dokumente“: x… = Excel-Mappe, b… = als PDF gespeichertes Dokument (alte Entwürfe: nur Excel-Id)
+const ANHI = { xlsx: 'xl', pdf: 'pdf', docx: 'word' };
+const anhNorm = l => (l || []).map(a => typeof a.id === 'number' ? { id: 'x' + a.id, name: /\.xlsx$/i.test(a.name) ? a.name : a.name + '.xlsx', typ: 'xlsx' } : a);
+const anhSenden = l => { const n = anhNorm(l); return { anh: n.filter(a => a.id[0] === 'x').map(a => +a.id.slice(1)), dateien: n.filter(a => a.id[0] === 'b').map(a => +a.id.slice(1)) }; };
 
 const ORD = {
   posteingang: ['Posteingang', 'inbox'], entwuerfe: ['Entwürfe', 'draft'], gesendet: ['Gesendete Elemente', 'send'], geplant: ['Geplant', 'sched'],
@@ -238,8 +242,8 @@ export default class Outlook extends App {
       return `<div class="olx-cm olx-pf"><span class="olx-cl">${label}</span><div class="olx-pills">${ps.map(p => `<span class="olx-pill" data-karte="${esc(p.key)}">${av(p.kurz || kurzVon(p.name), p.key)}${esc(p.name)}${fest ? '' : `<span class="x" data-a="pillWeg" data-v="${feld}|${esc(p.key)}">${i('x', null, 12)}</span>`}</span>`).join('')}${fest ? '' : `<input data-k="p_${feld}" class="olx-pin" autocomplete="off" placeholder="${ps.length ? '' : 'Name oder E-Mail-Adresse'}">`}</div>${feld === 'an' && !c.ccZeigen ? `<span class="olx-ccb" data-a="ccZeigen">Cc&nbsp;&nbsp;Bcc</span>` : ''}${c.pq && c.pq.feld === feld ? this.vorschlagHtml(c.pq.q, feld) : ''}</div>`; };
     const betreff = c.modus === 'antwort' || c.modus === 'fwd' ? `<div class="olx-cm"><span style="font-size:15px;color:#fff">${esc((c.modus === 'fwd' ? 'WG: ' : 'AW: ') + m.betreff.replace(/^((AW|WG):\s*)+/i, ''))}</span></div>` : `<div class="olx-cm"><input data-k="betreff" class="olx-bt" placeholder="Betreff hinzufügen" value="${esc(c.betreff || '')}"></div>`;
     const sugg = m && m.optionen && c.modus === 'antwort' ? `<div class="ol-sugg" style="margin:10px 0 2px">${m.optionen.map(o => `<span class="${c.opt === o.id ? 'on' : ''}" data-a="vorschlag" data-v="${o.id}" data-mid="${m.id}">${esc(o.label)}</span>`).join('')}</div>` : '';
-    const anh = (c.anh || []).map(a => `<div>${i('xl', null, 22)}<span>${esc(a.name)}.xlsx</span><span class="x" data-a="anhWeg" data-v="${a.id}" title="Entfernen">${i('x', null, 14)}</span></div>`).join('');
-    const wahl = c.waehlen ? `<div class="olx-wahl"><div class="mu">Zuletzt verwendet (OneDrive)</div>${(this.xlListe || []).length ? this.xlListe.map(d => `<div data-a="anhDazu" data-v="${d.id}">${i('xl', null, 20)}${esc(d.name)}.xlsx</div>`).join('') : '<div class="mu" style="cursor:default">Keine Excel-Dateien. Lege sie in Excel an.</div>'}</div>` : '';
+    const anh = anhNorm(c.anh).map(a => `<div>${i(ANHI[a.typ] || 'xl', null, 22)}<span>${esc(a.name)}</span><span class="x" data-a="anhWeg" data-v="${a.id}" title="Entfernen">${i('x', null, 14)}</span></div>`).join('');
+    const wahl = c.waehlen ? `<div class="olx-wahl"><div class="mu">Dieser PC › Dokumente</div>${(this.xlListe || []).length ? this.xlListe.map(d => `<div data-a="anhDazu" data-v="${d.id}"${d.typ === 'docx' ? ' style="opacity:.6" title="Word-Datei: für Kunden erst in Word „Als PDF speichern“"' : ''}>${i(ANHI[d.typ] || 'xl', null, 20)}${esc(d.name)}<span class="mu" style="margin-left:auto;padding-left:14px">${esc(d.datum || '')}</span></div>`).join('') : '<div class="mu" style="cursor:default">Keine Dateien. Speichern Sie in Word „Als PDF speichern“ oder legen Sie eine Excel-Mappe an.</div>'}</div>` : '';
     return `${c.modus === 'neu' ? '' : `<div class="olx-rh"><span class="ell">${esc(m.betreff)}</span></div>`}<div class="olx-card olx-comp">
       <div class="olx-cbar"><span class="olx-send" data-a="senden">${i('send')}<span>Senden</span><span class="olx-dd" data-a="rmenu" data-v="senden" data-menu>${i('chev', null, 14)}</span></span><span class="olx-btn" data-a="verwerfen">Verwerfen</span>${c.wichtig ? `<span class="olx-tagi">${i('imp', null, 14)}Wichtigkeit hoch</span>` : ''}${c.lese ? `<span class="olx-tagi">${i('read', null, 14)}Lesebestätigung</span>` : ''}${c.kat ? this.chip(c.kat) : ''}<span class="mu olx-gesp">${gesp}</span></div>
       <div class="olx-cm"><span class="olx-cl">Von</span><span>aleksandar.milovanovic@mkb.de</span></div>
@@ -491,7 +495,7 @@ export default class Outlook extends App {
   async neu(v = {}) {
     this.entwurfSichern(); await this.ladePersonen();
     if (v.an && !this.personen.find(p => p.key === v.an)) this.personen.push({ key: v.an, name: v.name, mail: v.mail, info: v.info || '', typ: 'eltern' });
-    this.comp = { modus: 'neu', an: v.an ? [this.pille(v.an, v.name)] : [], cc: [], bcc: [], betreff: v.betreff || '', text: v.text ? v.text : '', sig: true }; this.modus = null; this.rtab = 'nachricht'; this.render(); this.fokus(v.an ? (v.betreff ? 'text' : 'betreff') : 'p_an');
+    this.comp = { modus: 'neu', an: v.an ? [this.pille(v.an, v.name)] : [], cc: [], bcc: [], betreff: v.betreff || '', text: v.text ? v.text : '', sig: true, anh: v.anh || [] }; this.modus = null; this.rtab = 'nachricht'; this.render(); this.fokus(v.an ? (v.betreff ? 'text' : 'betreff') : 'p_an');
   }
   a_neu() { this.neu(); }
   async antworten(id, allen) {
@@ -529,9 +533,9 @@ export default class Outlook extends App {
   a_datumEinf() { const st = this.shell.stand; this.einfuegen(`${st.datumLang}, ${st.uhr} Uhr`); }
   einfuegen(s) { const t = $('[data-k="text"]', this.el); if (!t) return; const a = t.selectionStart || t.value.length; t.value = t.value.slice(0, a) + s + t.value.slice(t.selectionEnd || a); this.comp.text = t.value; t.focus(); t.setSelectionRange(a + s.length, a + s.length); }
   merkeText() { const c = this.comp; if (!c) return; const t = $('[data-k="text"]', this.el); if (t) c.text = t.value; const b = $('[data-k="betreff"]', this.el); if (b) c.betreff = b.value; }
-  async a_anfuegen() { this.merkeText(); this.comp.waehlen = !this.comp.waehlen; if (this.comp.waehlen) this.xlListe = (await api.get('/api/xl')).dateien; this.render(); }
-  a_anhDazu(v) { const d = (this.xlListe || []).find(x => x.id === +v); if (!d) return; this.merkeText(); this.comp.anh = (this.comp.anh || []).filter(a => a.id !== d.id).concat([{ id: d.id, name: d.name }]); this.comp.waehlen = false; this.render(); }
-  a_anhWeg(v) { this.merkeText(); this.comp.anh = (this.comp.anh || []).filter(a => a.id !== +v); this.render(); }
+  async a_anfuegen() { this.merkeText(); this.comp.waehlen = !this.comp.waehlen; if (this.comp.waehlen) this.xlListe = (await api.get('/api/dateien')).dateien; this.render(); }
+  a_anhDazu(v) { const d = (this.xlListe || []).find(x => x.id === v); if (!d) return; if (d.typ === 'docx') return this.shell.hinweis('Word-Dateien gehen nicht an Kunden: Öffnen Sie das Dokument in Word und wählen Sie „Als PDF speichern“. Dann hängen Sie die PDF an.'); this.merkeText(); this.comp.anh = anhNorm(this.comp.anh).filter(a => a.id !== d.id).concat([{ id: d.id, name: d.name, typ: d.typ }]); this.comp.waehlen = false; this.render(); }
+  a_anhWeg(v) { this.merkeText(); this.comp.anh = anhNorm(this.comp.anh).filter(a => a.id !== v); this.render(); }
   // Entwürfe: lokal gespeichert wie im echten Outlook (Ordner „Entwürfe“)
   entwurfSichern() {
     const c = this.comp; if (!c) return; this.merkeText();
@@ -563,12 +567,12 @@ export default class Outlook extends App {
       if (!c.an.length) return this.shell.hinweis('Bitte mindestens einen Empfänger angeben.');
       for (const p of [...c.an, ...(c.cc || []), ...(c.bcc || [])]) r = await this.aktion('mail_weiterleiten', { id: c.id, an: p.key, text });
     } else if (c.modus === 'antwort') {
-      r = await this.aktion('mail_antwort', { id: c.id, text, opt: c.opt || undefined, anh: (c.anh || []).map(a => a.id), planen, cc: ccKeys, wichtig: !!c.wichtig, kat: c.kat || undefined, sig: c.sig !== false });
+      r = await this.aktion('mail_antwort', { id: c.id, text, opt: c.opt || undefined, ...anhSenden(c.anh), planen, cc: ccKeys, wichtig: !!c.wichtig, kat: c.kat || undefined, sig: c.sig !== false });
     } else {
       if (!c.an.length) return this.shell.hinweis('Bitte mindestens einen Empfänger angeben.');
       const betreff = String(c.betreff || '').trim();
       if (!betreff) { const q = await this.shell.dialog({ titel: 'Ohne Betreff senden?', html: '<p>Diese Nachricht hat keinen Betreff. Trotzdem senden?</p>', knoepfe: [['Senden', 'pri'], ['Nicht senden']] }); if (q.knopf !== 0) return; }
-      r = await this.aktion('mail_neu', { an: c.an[0].key, cc: [...c.an.slice(1).map(p => p.key), ...ccKeys], betreff: betreff || '(kein Betreff)', text, anh: (c.anh || []).map(a => a.id), planen, wichtig: !!c.wichtig, kat: c.kat || undefined, sig: c.sig !== false });
+      r = await this.aktion('mail_neu', { an: c.an[0].key, cc: [...c.an.slice(1).map(p => p.key), ...ccKeys], betreff: betreff || '(kein Betreff)', text, ...anhSenden(c.anh), planen, wichtig: !!c.wichtig, kat: c.kat || undefined, sig: c.sig !== false });
     }
     if (r && r.fehler) return;
     if (r && r.geplant) this.shell.hinweis('Zustellung geplant: ' + zeitText(r.um) + '. Sie finden die Nachricht im Ordner „Geplant“.');
@@ -621,7 +625,7 @@ export default class Outlook extends App {
     this.modus = v === 'kalender' ? 'kalender' : v === 'kontakte' ? 'kontakte' : null; this.comp = null; this.rtab = 'start';
     if (this.modus === 'kalender') await this.ladeKalender(); else { if (this.modus === 'kontakte') await this.ladePersonen(); this.render(); }
   }
-  a_anhang(v) { const [mid, k] = String(v).split(':').map(Number); const m = this.daten.find(x => x.id === mid); if (!m) return; if (m.xlAnh) return this.shell.oeffne('excel', { anhang: { m: m.id, i: k } }); if (m.anhBeleg && m.anhBeleg[k]) return this.shell.oeffne('acrobat', { beleg: m.anhBeleg[k] }); if (m.anhRechnung && m.anhRechnung[k]) return this.shell.oeffne('acrobat', { rechnung: m.anhRechnung[k] }); this.shell.hinweis(`Der Anhang „${m.anh[k]}“ lässt sich nicht öffnen.`); }
+  a_anhang(v) { const [mid, k] = String(v).split(':').map(Number); const m = this.daten.find(x => x.id === mid); if (!m) return; if (m.anhBeleg && m.anhBeleg[k]) return this.shell.oeffne('acrobat', { beleg: m.anhBeleg[k] }); if (m.xlAnh) return this.shell.oeffne('excel', { anhang: { m: m.id, i: k } }); if (m.anhRechnung && m.anhRechnung[k]) return this.shell.oeffne('acrobat', { rechnung: m.anhRechnung[k] }); this.shell.hinweis(`Der Anhang „${m.anh[k]}“ lässt sich nicht öffnen.`); }
   a_todo() { }
   a_vorgang() { }
   // ---------- Kalender wie im neuen Outlook: Ansichten, Mini-Kalender, eigene und freigegebene Kalender, geteilte Ansicht

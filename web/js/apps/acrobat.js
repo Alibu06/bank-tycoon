@@ -88,7 +88,9 @@ function amtlich(b) {
   ${siegel}
   ${i.fuss ? `<div style="position:absolute;bottom:28px;left:52px;right:52px;color:#666;font-size:10px;border-top:1px solid #ccc;padding-top:6px">${esc(i.fuss)}</div>` : ''}</div>`;
 }
-const RENDER = { amtlich, lebenslauf, zeugnis, ausweis, gehalt, kontoauszug: auszug, expose, bwa, jahresabschluss: bwa, rechnung, bareinzahlung: bar };
+// Eigene Dokumente (aus Word als PDF gespeichert)
+function dokument(b) { return `<div class="ac-seite" style="width:210mm;min-height:297mm;padding:0;font:inherit"><div class="druck">${b.inhalt.html}</div></div>`; }
+const RENDER = { dokument, amtlich, lebenslauf, zeugnis, ausweis, gehalt, kontoauszug: auszug, expose, bwa, jahresabschluss: bwa, rechnung, bareinzahlung: bar };
 
 export default class Acrobat extends App {
   constructor(shell, opt) { super(shell); this.el.classList.add('ac-app'); this.docs = []; this.aktiv = null; this.eig = false; this.start = opt; }

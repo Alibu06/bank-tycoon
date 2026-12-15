@@ -98,6 +98,8 @@ function anfrageSchriftlich(S, typ) {
 // Letzte Anfrage/Beratung dieser Person, auf die sich eine Mail beziehen kann (30 Tage)
 function vorgangVon(S, bid) { return F(S).liste.slice().reverse().find(v => v.bid === bid && v.typ !== 'service' && S.zeit - v.z < 30 * K.TAG && v.status !== 'gegangen' && v.status !== 'verloren'); }
 
+const ZUSAGE = /melde mich|melden uns|(komme|kommen|meld\w*) .{0,25}(auf sie zu|bei ihnen)|schicke ihnen|sende ihnen|schreibe ihnen|rufe sie .{0,20}an|bekommen (sie|von mir) .{0,20}angebot|mit einem angebot|ein angebot (zu|per)|in den nächsten tagen|(die|ein paar) tage|alles notiert|notiert habe/i;
+const KURZDOC = { ausweis: 'Ausweiskopie', gehalt: 'Gehaltsabrechnungen', gehalt2: 'Gehaltsabrechnungen meines Partners', kontoauszug: 'Kontoauszüge', expose: 'das Exposé', bwa: 'die BWA', jahresabschluss: 'den Jahresabschluss', bareinzahlung: 'den Einzahlungsbeleg' };
 const DOCW = { ausweis: /ausweis|reisepass|legitimation/, gehalt: /gehalt|lohnabrechnung|lohnzettel|verdienstbescheinigung|abrechnung|einkommensnachweis|rentenbescheid/, kontoauszug: /kontoauszug|auszüge|kontoumsätze|umsatzliste/, expose: /expos|grundbuch|objektunterlagen|kaufvertrag|flurkarte|wohnfläche/, bwa: /\bbwa\b|betriebswirtschaftliche/, jahresabschluss: /jahresabschluss|bilanz/ };
 // Du schreibst der Person (Mail): sie beantwortet erkannte Fragen und schickt angeforderte Unterlagen – ein paar Stunden später
 function mailEingang(S, ev) {
@@ -105,10 +107,55 @@ function mailEingang(S, ev) {
   const v = vorgangVon(S, +String(ev.an).slice(2)); if (!v) return;
   const r = C.R(S); v.letzteMail = S.zeit;
   const min = K.minDesTages(S.zeit); const spaet = min > 19 * 60 || min < 7 * 60;
-  C.spaeter(S, spaet ? r.int(10 * 60, 14 * 60) : r.int(40, 300), 'filiale', { antwort: v.id, text: String(ev.text || '').slice(0, 4000), betreff: ev.betreff || '' });
+  C.spaeter(S, spaet ? r.int(10 * 60, 14 * 60) : r.int(40, 300), 'filiale', { antwort: v.id, text: String(ev.text || '').slice(0, 4000), betreff: ev.betreff || '', belege: (ev.belege || []).slice(0, 5) });
+}
+// Angebot per Mail (PDF aus Word oder Konditionen im Text): Kunde vergleicht mit dem, was er anderswo bekäme
+const pz = x => String(x.toFixed(2)).replace('.', ',');
+function angebotLesen(S, d) {
+  const BL = require('./belege.js');
+  const pdfs = (d.belege || []).map(id => BL.beleg(S, id)).filter(b => b && b.art === 'dokument');
+  const html = pdfs.map(b => b.inhalt.html || '').join(' ');
+  const txt = (html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ') + ' ' + String(d.text || '').replace(/\n>.*$/s, '')).replace(/\s+/g, ' ');
+  const istAngebot = /angebot|konditionen|sollzins|zinssatz/i.test(txt) && (pdfs.length > 0 || /\d\s*%/.test(txt) || /angebot/i.test(d.text || ''));
+  if (!istAngebot) return null;
+  const zahl = t => t ? +t.replace(/\./g, '').replace(',', '.') : null;
+  const m = /sollzins[^%\d]*(?:\d+\s*jahre?\s*)?(\d{1,2}[,.]\d{1,3})\s*%/i.exec(txt) || /zins\w*[^%]{0,40}?(\d{1,2}[,.]\d{1,3})\s*%/i.exec(txt) || /(\d{1,2}[,.]\d{1,3})\s*%/.exec(txt);
+  const b = /darlehensbetrag\s*:?\s*([\d.]{4,})/i.exec(txt) || /(?:betrag|darlehen|kredit)\w*\s*(?:von|über|:)?\s*([\d.]{4,})\s*(?:€|eur)/i.exec(txt);
+  return { pdf: pdfs.length > 0, zins: m ? zahl(m[1]) : null, betrag: b ? zahl(b[1]) : null, platzhalter: (/\[(Betrag|Zins|Effektivzins|Monate|Rate|Jahre|Sicherheiten|Datum|Vorhaben)\]/.exec(txt) || [])[0] || null };
+}
+function angebotAntwort(S, v, p, a, r) {
+  const w = v.wunsch || {}; const max = w.maxZins || 99;
+  v.angebote = (v.angebote || 0) + 1; v.wartetAngebot = false;
+  if (a.platzhalter) { v.wartetAngebot = true; return [`in Ihrem Angebot steht noch „${a.platzhalter}“ – da fehlt wohl etwas. Können Sie mir das bitte vollständig schicken?`]; }
+  if (!a.zins) { v.wartetAngebot = true; return ['danke für Ihre Nachricht. Zu welchem Zinssatz wäre das denn? Das ist für mich das Wichtigste.']; }
+  const out = [];
+  if (a.betrag && w.betrag && a.betrag < w.betrag * 0.85) { v.wartetAngebot = true; out.push(`Sie bieten mir ${a.betrag.toLocaleString('de-DE')} € an – ich brauche aber ${w.betrag.toLocaleString('de-DE')} €. Geht das auch?`); return out; }
+  if (a.zins <= max + 0.05) {
+    w.angebotZins = a.zins; w.maxZins = Math.min(max, a.zins); v.angebot = { zins: a.zins, z: S.zeit };
+    const z = K.inDiensttagen(S.zeit, r.int(1, 3)) + r.pick([9 * 60 + 30, 10 * 60 + 15, 11 * 60, 14 * 60 + 30, 15 * 60 + 30]);
+    out.push(`vielen Dank für das Angebot. ${a.zins <= max - 0.2 ? 'Das ist besser als alles, was ich sonst bekommen habe – ' : 'Das passt für mich, '}${pz(a.zins)} % nehme ich gern.`);
+    out.push(`Ich komme zum Unterschreiben vorbei: am ${K.WT_LANG[K.wochentag(z)]}, ${K.datum(z)} um ${K.uhr(z)} Uhr bin ich in der Filiale. Was soll ich mitbringen?`);
+    C.um(S, z, 'filiale', { wieder: v.id }); C.wert(S, { kunden: 0.3 }, 'Angebot rechtzeitig geschickt'); return out;
+  }
+  const konk = Math.round((max - 0.1) * 100) / 100;
+  if (a.zins <= max + 0.6 && v.angebote <= 2 && !v.verhandelt) {
+    v.verhandelt = true; v.wartetAngebot = true;
+    out.push(`danke für das Angebot. Ehrlich gesagt liegt mir von ${r.pick(['der Kreissparkasse', 'der Volksbank', 'meiner Hausbank', 'einem Vermittler'])} ein Angebot über ${pz(konk)} % vor. Bei ${pz(a.zins)} % müsste ich dort abschließen – können Sie mir da noch entgegenkommen?`);
+    return out;
+  }
+  v.status = 'verloren'; C.wert(S, { kunden: -0.4 }, 'Angebot zu teuer');
+  out.push(`danke für Ihre Mühe. ${pz(a.zins)} % ist mir aber zu teuer, ich habe anderswo ${pz(konk)} % bekommen und dort jetzt zugesagt.`);
+  return out;
 }
 function mailAntwortSenden(S, d) {
   const v = besuch(S, d.antwort); if (!v) return; const p = C.buerger(S, v.bid); const r = C.R(S);
+  const angebot = ['kredit', 'baufi', 'firma'].includes(v.typ) ? angebotLesen(S, d) : null;
+  if (angebot) {
+    const absatz = angebotAntwort(S, v, p, angebot, r);
+    const gruss = p.typ === 'firma' ? `${p.v} ${p.n}\n${p.firma}` : `${p.v} ${p.n}`;
+    const betreff = 'AW: ' + String(d.betreff || 'Ihr Angebot').replace(/^(AW: |RE: |WG: )+/i, '');
+    return C.mail(S, { von: 'b:' + p.id, betreff, text: `Guten Tag Herr Milovanovic,\n\n${absatz.join('\n\n')}\n\nViele Grüße\n${gruss}`, kat: 'Kunden' });
+  }
   const q = p.partnerId ? C.buerger(S, p.partnerId) : null;
   const roh = String(d.text).replace(/\n>.*$/s, '');
   const keys = deuten(roh), docs = []; let vorher = [];
@@ -144,17 +191,17 @@ function mailAntwortSenden(S, d) {
 function wiederkommen(S, id) {
   const v = besuch(S, id); if (!v || v.status === 'gespraech') return; const f = F(S); const p = C.buerger(S, v.bid);
   v.status = 'wartet'; v.z = S.zeit; v.geduld = C.R(S).int(20, 40); v.kanal = 'termin'; if (!f.warte.includes(v.id)) f.warte.push(v.id);
-  v.dialog.push({ von: v.bid, text: `Guten Tag, ${p.n}. Wir hatten geschrieben – ich habe heute einen Termin bei Ihnen.` });
+  v.dialog.push({ von: v.bid, text: v.angebot ? `Guten Tag, ${p.n}. Ich komme wegen Ihres Angebots über ${pz(v.angebot.zins)} % – ich möchte gern unterschreiben.` : `Guten Tag, ${p.n}. Wir hatten geschrieben – ich habe heute einen Termin bei Ihnen.` });
   const echtzeitGesetzt = S.tempo > 1 / 60 + 1e-9; if (echtzeitGesetzt) S.tempo = 1 / 60;
   C.toast(S, 'filiale', 'Termin in der Filiale', `${p.v} ${p.n} ist zum vereinbarten Termin da.${echtzeitGesetzt ? ' Die Uhr läuft jetzt in Echtzeit.' : ''}`, { besuch: v.id });
 }
 // Keine Reaktion auf eine schriftliche Anfrage: erst Nachfrage, dann ist die Person weg
 function nachhaken(S, id) {
-  const v = besuch(S, id); if (!v || v.status !== 'schriftlich') return; const p = C.buerger(S, v.bid);
+  const v = besuch(S, id); if (!v || !(v.status === 'schriftlich' || (v.wartetAngebot && v.status === 'fertig'))) return; const p = C.buerger(S, v.bid);
   if ((S.antraege || []).some(a => a.kunde === v.bid)) return;
-  if (!v.letzteMail && !v.erinnert) { v.erinnert = true; C.mail(S, { von: 'b:' + p.id, betreff: 'Nachfrage: ' + TITEL[v.typ], text: `Guten Tag,\n\nich hatte Ihnen vor ein paar Tagen wegen einer Finanzierung geschrieben und noch nichts gehört. Ist meine Mail angekommen?\n\nViele Grüße\n${p.v} ${p.n}`, kat: 'Kunden' }); C.um(S, K.inDiensttagen(S.zeit, 3) + 10 * 60, 'filiale', { nachhaken: v.id }); return; }
+  if (!v.letzteMail && !v.erinnert) { v.erinnert = true; C.mail(S, { von: 'b:' + p.id, betreff: 'Nachfrage: ' + TITEL[v.typ], text: `Guten Tag${v.wartetAngebot ? ' Herr Milovanovic' : ''},\n\n${v.wartetAngebot ? `ich war am ${K.datum(v.z)} wegen einer Finanzierung bei Ihnen in der Filiale. Sie wollten sich mit einem Angebot melden – gibt es schon etwas Neues?` : 'ich hatte Ihnen vor ein paar Tagen wegen einer Finanzierung geschrieben und noch nichts gehört. Ist meine Mail angekommen?'}\n\nViele Grüße\n${p.v} ${p.n}`, kat: 'Kunden' }); C.um(S, K.inDiensttagen(S.zeit, 3) + 10 * 60, 'filiale', { nachhaken: v.id }); return; }
   if (v.letzteMail && S.zeit - v.letzteMail < 4 * K.TAG) { C.um(S, K.inDiensttagen(S.zeit, 4) + 10 * 60, 'filiale', { nachhaken: v.id }); return; }
-  v.status = 'verloren'; C.wert(S, { kunden: -1.2, ruf: -0.3 }, 'Schriftliche Kreditanfrage nicht weiterverfolgt');
+  v.status = 'verloren'; v.wartetAngebot = false; C.wert(S, { kunden: -1.2, ruf: -0.3 }, v.zugesagt ? 'Zugesagtes Angebot nie geschickt' : 'Schriftliche Kreditanfrage nicht weiterverfolgt');
   C.mail(S, { von: 'b:' + p.id, betreff: 'AW: ' + TITEL[v.typ], text: `Guten Tag,\n\nda ich von Ihnen nichts mehr gehört habe, habe ich mich anderweitig entschieden.\n\nGruß\n${p.v} ${p.n}`, kat: 'Kunden' });
 }
 
@@ -248,6 +295,14 @@ function ansprechen(S, { id }) {
 }
 function fragen(S, { frage, text }) {
   const v = besuch(S, F(S).aktuell); if (!v) return { fehler: 'Kein Gespräch.' };
+  // „Ich habe mir alles notiert und melde mich die Tage mit einem Angebot“: Kunde geht und wartet auf deine Nachricht
+  if (text && ZUSAGE.test(text) && ['kredit', 'baufi', 'firma'].includes(v.typ)) {
+    v.dialog.push({ von: 'MIL', text }); v.zugesagt = S.zeit; const p = C.buerger(S, v.bid);
+    const fehlt = (v.mit || []).filter(d => !v.uebergeben.includes(d) && d !== 'ausweis');
+    const qq = p.partnerId ? C.buerger(S, p.partnerId) : null; const kd = d => d === 'gehalt2' ? `die Abrechnungen ${qq && qq.anrede === 'Frau' ? 'meiner Partnerin' : 'meines Partners'}` : KURZDOC[d];
+    v.dialog.push({ von: v.bid, text: (v.stimmung < 40 ? 'Na gut. Aber bitte nicht zu lange, ich habe auch noch andere Angebote.' : C.R(S).pick(['Prima, dann warte ich auf Ihre Nachricht.', 'Gut, dann höre ich von Ihnen. Meine Mailadresse haben Sie?', 'Das klingt gut. Ich freue mich auf Ihr Angebot.'])) + (fehlt.length ? ` Brauchen Sie noch Unterlagen von mir, ${fehlt.length === 1 ? 'die ' + kd(fehlt[0]) : 'etwa ' + fehlt.slice(0, -1).map(kd).join(', ') + ' oder ' + kd(fehlt[fehlt.length - 1])}? Die kann ich Ihnen auch mailen.` : ''), keys: [] });
+    return { ok: true, eintrag: v.dialog.length - 1, ki: false };
+  }
   const keys = frage ? [frage] : deuten(text);
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
@@ -284,7 +339,10 @@ function verabschieden(S, { text }) {
   const maengel = []; const B = require('./bank.js');
   if (v.typ === 'konto' && !B.giroVon(S, v.bid)) maengel.push('kein Girokonto eröffnet');
   if (v.typ === 'anlage' && !B.kontenVon(S, v.bid).some(k => k.produkt === v.wunsch.produkt)) maengel.push('keine Anlage eröffnet');
-  if (['kredit', 'baufi', 'firma'].includes(v.typ) && !(S.antraege || []).some(a => a.kunde === v.bid)) maengel.push('kein Kreditantrag angelegt');
+  if (['kredit', 'baufi', 'firma'].includes(v.typ) && !(S.antraege || []).some(a => a.kunde === v.bid)) {
+    if (v.zugesagt) { v.wartetAngebot = true; C.um(S, K.inDiensttagen(S.zeit, v.typ === 'baufi' ? 5 : 3) + 10 * 60, 'filiale', { nachhaken: v.id }); }
+    else maengel.push('kein Kreditantrag angelegt');
+  }
   if (v.typ === 'service' && !v.erledigt) maengel.push('Anliegen nicht erledigt');
   if (v.typ !== 'service' && !v.fragen.includes('person') && !v.uebergeben.includes('ausweis')) maengel.push('Ausweis nicht gesehen (Legitimation fehlt)');
   const d = maengel.length ? -2 : 1.2; C.wert(S, { kunden: d, ruf: maengel.length ? -0.5 : 0.4 }, `Beratung ${p.v || p.firma}`);

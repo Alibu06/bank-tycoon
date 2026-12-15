@@ -5,6 +5,8 @@ const GRUSS = '<p>Mit freundlichen Grüßen</p><p style="margin-top:12mm">Aleksa
 const anrede = p => p && (p.typ === 'buerger' || p.typ === 'kollege') ? (p.anrede === 'Frau' ? 'Sehr geehrte Frau ' : 'Sehr geehrter Herr ') + p.name.split(' (')[0].split(' ').slice(-1)[0] + ',' : 'Sehr geehrte Damen und Herren,';
 
 export const VORLAGEN = {
+  angebot: { titel: 'Finanzierungsangebot', info: 'Unverbindliches Angebot mit Konditionen, als PDF per Mail',
+    betreff: () => 'Ihr Finanzierungsangebot – [Vorhaben]', body: p => `<p>${anrede(p)}</p><p>vielen Dank für Ihre Anfrage und das Vertrauen in die MKB. Gern unterbreiten wir Ihnen folgendes unverbindliches Angebot:</p><table class="pbr-kond"><tr><td>Darlehensbetrag</td><td>[Betrag] €</td></tr><tr><td>Sollzins, fest für [Jahre] Jahre</td><td>[Zins] % p. a.</td></tr><tr><td>Effektiver Jahreszins</td><td>[Effektivzins] % p. a.</td></tr><tr><td>Laufzeit</td><td>[Monate] Monate</td></tr><tr><td>Monatliche Rate</td><td>[Rate] €</td></tr><tr><td>Sicherheiten</td><td>[Sicherheiten]</td></tr></table><p>Das Angebot gilt bis zum [Datum]. Es steht unter dem Vorbehalt der abschließenden Kreditprüfung (vollständige Unterlagen, SCHUFA-Auskunft).</p><p>Wenn Ihnen das Angebot zusagt, melden Sie sich gern per Mail oder telefonisch – dann vereinbaren wir einen Termin zur Unterschrift.</p>${GRUSS}` },
   zusage: { titel: 'Kreditzusage', info: 'Bestätigung einer Kreditentscheidung mit Konditionen',
     betreff: () => 'Ihr Kreditantrag [Antragsnummer]', body: p => `<p>${anrede(p)}</p><p>wir freuen uns, Ihnen mitteilen zu können, dass wir Ihrem Kreditantrag zustimmen: Darlehen über [Betrag] €, Sollzins [Zins] % p. a. (gebunden), Laufzeit [Monate] Monate, monatliche Rate [Rate] €.</p><p>Den Kreditvertrag erhalten Sie in den nächsten Tagen zur Unterschrift.</p>${GRUSS}` },
   absage: { titel: 'Kreditabsage', info: 'Ablehnung eines Kreditantrags (ohne Gründe aus der SCHUFA im Detail)',
@@ -41,7 +43,7 @@ class Word extends App {
     this.zeichne(`<div class="wd" style="display:flex;flex-direction:column;height:100%"><div class="wd-qa">💾 ↶ ↷ <span style="margin-left:auto;margin-right:auto;color:#cfcfcf">${esc(d.titel)}${d.status === 'versendet' ? ' · versendet' : ''}</span></div>
       <div class="wd-rib"><div class="tabs"><span data-a="zurueck" style="cursor:pointer">Datei</span><b>Start</b><span>Einfügen</span><span>Layout</span><span>Sendungen</span><span>Überprüfen</span><span>Ansicht</span></div>
       <div class="bar"><span class="f">Calibri</span><span class="f">11</span><span class="sep"></span><button class="wd-b" data-a="fett"><b>F</b></button><button class="wd-b" data-a="kursiv"><i>K</i></button><button class="wd-b" data-a="unter"><u>U</u></button><span class="sep"></span>
-      ${d.status === 'versendet' ? '' : '<button class="btn" data-a="speichern">Speichern</button><button class="btn pri" data-a="senden">Unterschreiben und zur Post</button>'}<button class="btn" data-a="zurueck">Schließen</button></div></div>
+      ${d.status === 'versendet' ? '' : '<button class="btn" data-a="speichern">Speichern</button>'}<button class="btn" data-a="pdf">Als PDF speichern</button>${d.status === 'versendet' ? '' : '<button class="btn pri" data-a="senden">Unterschreiben und zur Post</button>'}<button class="btn" data-a="zurueck">Schließen</button></div></div>
       <div class="wd-doc" style="overflow:auto;padding:18px 0 40px;display:block" data-s="doc"><div class="druck" style="width:210mm;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.6)">${d.html}</div></div>
       <div class="wd-st"><span>Seite 1 von 1</span><span>Deutsch (Deutschland)</span><span style="margin-left:auto">${esc(d.vorlageName || '')} · Vorlage MKB_Briefbogen.dotx</span><span>100 %</span></div></div>`);
   }
@@ -67,7 +69,16 @@ class Word extends App {
   a_zurueck() { this.sichern(); this.dok = null; this.gezeichnet = null; this.render(); }
   a_fett() { document.execCommand('bold'); } a_kursiv() { document.execCommand('italic'); } a_unter() { document.execCommand('underline'); }
   sichern() { const p = $('.druck', this.el); if (p && this.dok) this.dok.html = p.innerHTML; }
-  async a_speichern() { this.sichern(); const r = await this.aktion('dokument', { id: this.dok.id, titel: this.dok.titel, vorlage: this.dok.vorlage, an: this.dok.an, inhalt: this.dok.html }); this.dok.id = r.id; }
+  async a_speichern() { this.sichern(); const r = await this.aktion('dokument', { id: this.dok.id, titel: this.dok.titel, vorlage: this.dok.vorlage, an: this.dok.an, inhalt: this.dok.html }); this.dok.id = r.id; this.shell.hinweis(`Gespeichert: Dokumente › ${this.dok.titel}.docx`); }
+  async a_pdf() {
+    this.sichern();
+    if (/\[[^\]]*\]/.test(this.dok.html.replace(/<[^>]+>/g, ''))) { const w = await this.shell.dialog({ titel: 'Platzhalter', html: '<p>Im Dokument stehen noch Platzhalter in eckigen Klammern. Trotzdem als PDF speichern?</p>', knoepfe: [['Trotzdem speichern', 'pri'], ['Zurück']] }); if (w.knopf !== 0) return; }
+    const r = await this.shell.dialog({ titel: 'Speichern unter (PDF)', breite: 520, html: `<label>Ordner</label><input value="Dieser PC › Dokumente" disabled><label>Dateiname</label><input name="n" value="${esc(this.dok.titel)}"><label>Dateityp</label><input value="PDF (*.pdf)" disabled>`, knoepfe: [['Speichern', 'pri'], ['Abbrechen']] });
+    if (r.knopf !== 0) return;
+    if (this.dok.status !== 'versendet') { const d = await this.aktion('dokument', { id: this.dok.id, titel: this.dok.titel, vorlage: this.dok.vorlage, an: this.dok.an, inhalt: this.dok.html }); this.dok.id = d.id; }
+    const x = await this.aktion('dokument_pdf', { id: this.dok.id, name: r.werte.n });
+    if (x && x.name) this.shell.hinweis(`Gespeichert: Dokumente › ${x.name}. In Outlook über „Datei anfügen“ anhängen.`);
+  }
   async a_senden() {
     this.sichern(); const html = this.dok.html;
     if (/\[[^\]]*\]/.test(html.replace(/<[^>]+>/g, ''))) { const r = await this.shell.dialog({ titel: 'Platzhalter', html: '<p>Im Dokument stehen noch Platzhalter in eckigen Klammern. Trotzdem versenden?</p>', knoepfe: [['Trotzdem versenden', 'pri'], ['Zurück']] }); if (r.knopf !== 0) return; }

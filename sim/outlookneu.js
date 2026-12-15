@@ -83,7 +83,7 @@ function sicht(S, m) {
     if (r.kat && !kat.includes(r.kat)) kat.push(r.kat);
     if (r.relevant !== undefined && sonst === undefined) sonst = !r.relevant;
   }
-  if (sonst === undefined) sonst = !m.fall && !m.optionen && !m.wichtig && (SONST_VON.includes(m.von) || SONST_BETREFF.test(m.betreff || ''));
+  if (sonst === undefined) sonst = !m.fall && !m.optionen && !m.wichtig && !String(m.von || '').startsWith('b:') && (SONST_VON.includes(m.von) || SONST_BETREFF.test(m.betreff || ''));
   const zur = m.zurueck && m.zurueck > S.zeit;
   if (zur && ordner === 'posteingang') ordner = 'zurueckgestellt';
   const sortZ = m.zurueck && !zur ? Math.max(m.z, m.zurueck) : m.z;
