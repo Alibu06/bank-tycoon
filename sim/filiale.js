@@ -392,11 +392,12 @@ function fragen(S, { frage, text }) {
     return { ok: true, ende: true, abschied: t, maengel: r.maengel, eintrag: v.dialog.length - 1, ki: true, besuch: v.id };
   }
   const keys = frage ? [frage] : deuten(text);
-  if (text) { const fl = floskel(S, v, text); if (fl && (!keys.length || ABSCHIED_RE.test(text))) {
+  if (text) { const fl = floskel(S, v, text); if (fl && (!keys.some(k => v.fakten[k]) || ABSCHIED_RE.test(text))) {
     if (fl.ende) { const r = verabschieden(S, { text }); const e = { von: v.bid, text: fl.text, vorgabe: fl.text, keys: [] }; v.dialog.push(e); return { ok: true, ende: true, abschied: fl.text, maengel: r.maengel, eintrag: v.dialog.length - 1, ki: true, besuch: v.id }; }
     v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: fl.text, vorgabe: fl.text, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
-  if (text && keys.every(k => k === 'kredite' && KREDIT_RE.test(text))) { const g = girokontoGespraech(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
-  if (text && !keys.length) { const g = kurzantwort(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
+  const keysMitFakt = keys.filter(k => v.fakten[k]);
+  if (text && (keysMitFakt.length === 0 || keys.every(k => k === 'kredite' && KREDIT_RE.test(text)))) { const g = girokontoGespraech(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
+  if (text && !keysMitFakt.length) { const g = kurzantwort(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
   const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : 'Wie meinen Sie das?', keys, ki: !ant.length };

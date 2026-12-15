@@ -134,3 +134,9 @@ test('Absage im Gespräch beendet ohne Mangel; Geschäftsbeziehung kündigen', (
   assert.equal(k.status, 'aufgeloest'); assert.equal(p.beziehung.status, 'beendet');
   assert.ok(A.aktion(S2, 'konto_eroeffnen', { bid: p.id, produkt: 'giro', gebuehr: 4.9 }).fehler);
 });
+
+test('„Brauchen Sie eine Girocard?“ wird als Kartenangebot verstanden', () => {
+  const { S, v } = neuesKonto(3);
+  A.aktion(S, 'filiale_fragen', { text: 'Brauchen Sie eine Girocard?' });
+  assert.ok(!/nichts sagen|Wie meinen/.test(v.dialog[v.dialog.length - 1].text), v.dialog[v.dialog.length - 1].text);
+});
