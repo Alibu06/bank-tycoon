@@ -189,3 +189,40 @@
 .ob-karte .ab{font-size:11px;margin-top:8px;opacity:.85;letter-spacing:.5px}.ob-karte .lg{position:absolute;right:16px;top:14px;font-weight:800;font-size:15px;letter-spacing:.5px}.ob-karte .vs{position:absolute;right:16px;bottom:12px;font:italic 900 26px/1 Arial,sans-serif;letter-spacing:-1px}
 
 .bp-tippt{display:inline-flex;gap:4px;padding:4px 2px}.bp-tippt i{width:7px;height:7px;border-radius:50%;background:#8a94a6;animation:bptp 1.2s infinite ease-in-out}.bp-tippt i:nth-child(2){animation-delay:.15s}.bp-tippt i:nth-child(3){animation-delay:.3s}@keyframes bptp{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+/* Kreditakte im Stil des Mockups 03 */
+.ka{display:flex;flex-direction:column;gap:10px}
+.ka-bar{display:flex;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #dde3ec;border-radius:8px;padding:8px}
+.ka-g{display:grid;grid-template-columns:200px minmax(0,1fr) 290px;gap:10px;align-items:start}
+.ka-links,.ka-rechts,.ka-mitte{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ka .bo-card{margin:0}
+.ka-kopf{display:flex;align-items:center;gap:14px}.ka-ic{font-size:28px;color:#002B5C}
+.ka-tit{font-size:17px;font-weight:700;color:#002B5C}
+.ka-pill{background:#002B5C;color:#fff;border-radius:20px;padding:6px 14px;font-weight:600;white-space:nowrap}.ka-pill::first-letter{color:#FFCC00}
+.ka-drei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.15fr);gap:10px}.ka-drei .bo-card{overflow:hidden}.ka-drei .ka-t td{padding:3px 2px}
+.ka-ul{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f2f6}
+.ka-ul-n{cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ka-ul-n:hover{color:#1A5FAB;text-decoration:underline}
+.ka-st{font-size:11.5px;padding:1px 8px;border-radius:10px;white-space:nowrap;cursor:pointer;border:1px solid transparent}
+.ka-st.g{background:#e6f4ea;color:#17703a}.ka-st.o{background:#fff4dc;color:#9a6200}.ka-st.n{background:#eef1f6;color:#556}.ka-st.r{background:#fdeaea;color:#b00;cursor:default}
+.ka-st:hover{border-color:#1A5FAB}
+.ka-sch{display:flex;gap:12px;align-items:flex-start;margin:4px 0 10px}
+.ka-badge{width:64px;height:64px;border-radius:8px;background:#FFCC00;color:#1a1a1a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;font-weight:800;flex:none}
+.ka-badge small{font-size:10.5px;font-weight:600}.ka-badge.sA,.ka-badge.sB{background:#3fb27f;color:#fff}.ka-badge.sC,.ka-badge.sD{background:#FFCC00}.ka-badge.sE,.ka-badge.sF,.ka-badge.sG{background:#f39c3d}.ka-badge.sH,.ka-badge.sI,.ka-badge.sK,.ka-badge.sL,.ka-badge.sM{background:#D70000;color:#fff}
+.ka-sch-w{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px}.ka-sch-w small{display:block;color:#667}.ka-sch-w b{font-size:15px}
+.ka-link{display:inline-block;color:#1A5FAB;font-weight:600;cursor:pointer;border:1px solid #1A5FAB;border-radius:5px;padding:4px 10px;margin-top:6px;background:#fff}
+span.ka-link{border:0;padding:0}
+.ka-t{width:100%;border-collapse:collapse;font-size:12.5px}.ka-t td,.ka-t th{padding:4px 4px;border-bottom:1px solid #f0f2f6;text-align:left}.ka-t .r{text-align:right;white-space:nowrap}
+.ka-t th{background:#f2f4f7;font-weight:600;color:#333}
+.ka-t.mono td{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px}
+.ka-sum td{font-weight:700;border-bottom:0}.ka-sum.neg td{background:#fdeaea;color:#b00}.ka-sum.pos td{background:#e6f4ea;color:#17703a}
+.ka-h{display:flex;align-items:center;gap:10px}.ka-h h3{margin:0}
+.ka-um-l{max-height:340px;overflow:auto;margin-top:8px}
+.ka-um tr[data-a]{cursor:pointer}.ka-um tr[data-a]:hover td{background:#f5f8fd}.ka-um tr.mk td{background:#fff8e6}
+.ka-hw{color:#9a6200;font-family:"Source Sans 3",sans-serif;font-size:12px}
+.ka-kd b{font-size:14px}.ka-kd-l{margin-top:8px;font-size:12.5px}
+.ka-tl{max-height:300px;overflow:auto;border-left:2px solid #c9d3e3;margin:4px 0 8px 6px;padding-left:12px;font-size:12.5px}
+.ka-tl>div{position:relative;margin-bottom:9px}.ka-tl>div::before{content:"";position:absolute;left:-19px;top:3px;width:10px;height:10px;border-radius:50%;border:2px solid #002B5C;background:#fff}
+.ka-tl b{display:block;font-size:11.5px;color:#002B5C}
+.ka-rechts textarea,.ka-vot textarea,.ka-rechts .bo-card textarea{width:100%;box-sizing:border-box}
+.ka-rad{display:block;margin:3px 0;cursor:pointer}
+.ka-vf{display:grid;grid-template-columns:90px 1fr;gap:4px 8px;align-items:center;margin:8px 0;font-size:12.5px}.ka-vf input,.ka-vf select{width:100%;box-sizing:border-box}
+@media (max-width:1400px){.ka-g{grid-template-columns:1fr 290px}.ka-links{display:none}.ka-drei{grid-template-columns:1fr 1fr}.ka-drei>:last-child{grid-column:span 2}}
