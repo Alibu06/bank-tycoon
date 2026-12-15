@@ -105,6 +105,35 @@ function anfrageSchriftlich(S, typ) {
 // Letzte Anfrage/Beratung dieser Person, auf die sich eine Mail beziehen kann (30 Tage)
 function vorgangVon(S, bid) { return F(S).liste.slice().reverse().find(v => v.bid === bid && v.typ !== 'service' && S.zeit - v.z < 30 * K.TAG && v.status !== 'gegangen' && v.status !== 'verloren'); }
 
+// Angebote/Hinweise zum Girokonto, die keine Frage nach Fakten sind (Karte, Kreditkarte, Kontowechsel)
+const KARTE_RE = /giro-?card|giro-?karte|bank-?karte|ec-?karte|debit-?karte|konto-?karte|\bkarte\b/i, KREDIT_RE = /kredit-?karte|\bvisa\b/i, WECHSEL_RE = /unterschreib|unterschrift|konto-?wechsel|wechsel|ermächtigung|alte(s|n)? (bank|konto)/i, NICHTS_RE = /\b(nicht|nichts|nix|kein\w*)\b/i;
+function girokontoGespraech(S, v, text) {
+  const t0 = String(text || ''); const teile = t0.split(/(?<=[.?!])\s+/).filter(Boolean); const out = [];
+  for (const x of (teile.length > 1 ? teile : [t0])) { const g = gk1(S, v, x); if (g && !out.includes(g)) out.push(g); }
+  return out.length ? out.join(' ') : null;
+}
+function gk1(S, v, text) {
+  const t = String(text || ''); const B = require('./bank.js'); const ZV = require('./zahlungsverkehr.js');
+  const k = B.giroVon(S, v.bid); const r = C.R(S);
+  if (KREDIT_RE.test(t)) {
+    if (k && (k.karten || []).some(c => c.art === 'visa')) return 'Die Kreditkarte haben wir doch eben schon beantragt.';
+    if (v.wunsch && v.wunsch.visa) return 'Ja, genau – eine Visa hätte ich gern dazu. Ein paar tausend Euro Rahmen reichen mir völlig.';
+    return r.chance(0.35) ? 'Was kostet die denn im Jahr? Wenn es nicht zu teuer ist, nehme ich eine Visa gern mit.' : 'Nein danke, eine Kreditkarte brauche ich nicht.';
+  }
+  if (KARTE_RE.test(t) && !/sperr/i.test(t)) {
+    if (!k) return 'Gern – aber dafür brauche ich ja erst einmal das Konto, oder?';
+    if ((k.karten || []).some(c => c.art === 'giro' && ['bestellt', 'aktiv'].includes(c.status))) return 'Die haben Sie doch schon bestellt, oder? Kommt die per Post?';
+    return r.pick(['Ja, natürlich, ohne Karte komme ich ja nicht an mein Geld.', 'Ja, bitte. Kommt die PIN getrennt?', 'Ja, gern. Wie lange dauert das, bis die da ist?']);
+  }
+  if (WECHSEL_RE.test(t) && v.typ === 'konto') {
+    const w = k && ZV.wechselVon(S, k.id);
+    if (w && !['gescheitert'].includes(w.status)) return 'Die Ermächtigung habe ich doch schon unterschrieben. Dann kümmern Sie sich um den Rest?';
+    if (!k) return 'Gern, aber erst brauche ich ja das neue Konto.';
+    if (NICHTS_RE.test(t) && /unterschreib|unterschrift/i.test(t)) return 'Ach so? Und woher weiß meine alte Bank dann, dass sie alles zu Ihnen schicken soll? Ich dachte, dafür brauchen Sie eine Unterschrift von mir.';
+    return 'Gut. Dann zeigen Sie mir, wo ich unterschreiben muss. Die IBAN meines alten Kontos haben Sie ja.';
+  }
+  return null;
+}
 const ZUSAGE = /melde mich|melden uns|(komme|kommen|meld\w*) .{0,25}(auf sie zu|bei ihnen)|schicke ihnen|sende ihnen|schreibe ihnen|rufe sie .{0,20}an|bekommen (sie|von mir) .{0,20}angebot|mit einem angebot|ein angebot (zu|per)|in den nächsten tagen|(die|ein paar) tage|alles notiert|notiert habe/i;
 const KURZDOC = { ausweis: 'Ausweiskopie', gehalt: 'Gehaltsabrechnungen', gehalt2: 'Gehaltsabrechnungen meines Partners', kontoauszug: 'Kontoauszüge', expose: 'das Exposé', bwa: 'die BWA', jahresabschluss: 'den Jahresabschluss', bareinzahlung: 'den Einzahlungsbeleg' };
 const DOCW = { ausweis: /ausweis|reisepass|legitimation/, gehalt: /gehalt|lohnabrechnung|lohnzettel|verdienstbescheinigung|abrechnung|einkommensnachweis|rentenbescheid/, kontoauszug: /kontoauszug|auszüge|kontoumsätze|umsatzliste/, expose: /expos|grundbuch|objektunterlagen|kaufvertrag|flurkarte|wohnfläche/, bwa: /\bbwa\b|betriebswirtschaftliche/, jahresabschluss: /jahresabschluss|bilanz/ };
@@ -314,6 +343,7 @@ function fragen(S, { frage, text }) {
     return { ok: true, eintrag: v.dialog.length - 1, ki: false };
   }
   const keys = frage ? [frage] : deuten(text);
+  if (text && keys.every(k => k === 'kredite' && KREDIT_RE.test(text))) { const g = girokontoGespraech(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, ki: false }); return { ok: true, eintrag: v.dialog.length - 1, ki: false }; } }
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
   const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : 'Wie meinen Sie das?', keys, ki: !ant.length };

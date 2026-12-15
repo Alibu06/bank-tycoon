@@ -1,7 +1,7 @@
 // Beratungsplatz in der Filiale Siegburg: Gespräch führen, Ausweis und Unterlagen entgegennehmen
 import { App, api, esc, $, farbe } from '../lib.js';
 
-const KURZ = { anliegen: 'Anliegen', person: 'Ausweis / Personalien', beruf: 'Beruf, Arbeitgeber', einkommen: 'Nettoeinkommen', wohnen: 'Wohnsituation', familie: 'Haushalt', partner: 'Partner/in', p_beruf: 'Beruf Partner/in', p_einkommen: 'Netto Partner/in', kredite: 'Laufende Kredite', zweck: 'Verwendungszweck', betrag: 'Betrag', laufzeit: 'Laufzeit / Rate', sicherheit: 'Sicherheiten / Eigenkapital', herkunft: 'Herkunft des Geldes', vergleich: 'Konkurrenzangebot', firma: 'Umsatz und Gewinn' };
+const KURZ = { anliegen: 'Anliegen', altkonto: 'Bisherige Bank / IBAN', person: 'Ausweis / Personalien', beruf: 'Beruf, Arbeitgeber', einkommen: 'Nettoeinkommen', wohnen: 'Wohnsituation', familie: 'Haushalt', partner: 'Partner/in', p_beruf: 'Beruf Partner/in', p_einkommen: 'Netto Partner/in', kredite: 'Laufende Kredite', zweck: 'Verwendungszweck', betrag: 'Betrag', laufzeit: 'Laufzeit / Rate', sicherheit: 'Sicherheiten / Eigenkapital', herkunft: 'Herkunft des Geldes', vergleich: 'Konkurrenzangebot', firma: 'Umsatz und Gewinn' };
 const TYP = { konto: 'Girokonto', anlage: 'Geldanlage', kredit: 'Privatkredit', baufi: 'Baufinanzierung', firma: 'Firmenkunde', service: 'Service' };
 
 function szene(a) {

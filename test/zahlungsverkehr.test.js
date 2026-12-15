@@ -88,3 +88,13 @@ test('Dauerauftrag ändern erledigt Anliegen; Karten: girocard + Visa über PAYO
   assert.ok(S.mails.some(m => m.von === 'x:payone'), 'keine PAYONE-Mail');
   void an;
 });
+
+test('Gespräch Girokonto: Kunde versteht Karte, Kreditkarte, Kontowechsel', () => {
+  const { S, v, k } = neuesKonto(3);
+  const f = t => { A.aktion(S, 'filiale_fragen', { text: t }); return v.dialog[v.dialog.length - 1].text; };
+  assert.ok(/Unterschrift/.test(f('Nein, Sie müssen nix unterschreiben.')));
+  assert.ok(!/Wie meinen Sie/.test(f('Möchten Sie, dass ich Ihnen eine Girokarte bestelle?')));
+  A.aktion(S, 'karte_giro', { konto: k.id });
+  assert.ok(/schon bestellt/.test(f('Soll ich Ihnen eine Bankkarte bestellen?')));
+  assert.ok(!/Wie meinen Sie|Laufende Kredite|Kredit/.test(f('Möchten Sie auch eine Kreditkarte?')));
+});
