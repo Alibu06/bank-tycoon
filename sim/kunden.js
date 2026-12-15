@@ -7,7 +7,7 @@ const FI = require('./filiale.js');
 const BL = require('./belege.js');
 
 const fehler = t => ({ fehler: t });
-const norm = s => String(s || '').toLowerCase().normalize('NFC').replace(/\s+/g, ' ').replace(/str\./g, 'straße').trim();
+const norm = s => String(s || '').toLowerCase().normalize('NFC').replace(/\s+/g, ' ').replace(/str\./g, 'straße').replace(/ß/g, 'ss').trim();
 const aktBesuch = (S, bid) => { const f = FI.F(S); const v = f.aktuell && FI.besuch(S, f.aktuell); return v && v.bid === +bid ? v : null; };
 
 function kundeAnlegen(S, d) {
@@ -20,6 +20,7 @@ function kundeAnlegen(S, d) {
   if (norm(d.name) !== norm(p.n)) abw.push('Name'); if (norm(d.vorname) !== norm(p.v)) abw.push('Vorname'); if (norm(d.geb) !== norm(p.geb)) abw.push('Geburtsdatum');
   if (norm(d.strasse) !== norm(p.strasse)) abw.push('Straße'); if (String(d.plz).trim() !== p.plz || norm(d.ort) !== norm(p.ort)) abw.push('PLZ/Ort');
   if (p.typ !== 'firma' && String(d.ausweis).trim().toUpperCase() !== p.ausweis) abw.push('Ausweisnummer');
+  const nt = x => String(x || '').replace(/[^\d]/g, ''); if (d.tel && nt(d.tel) !== nt(p.tel)) abw.push('Telefon'); if (d.mail && norm(d.mail) !== norm(p.mail)) abw.push('E-Mail');
   if (p.typ === 'firma') { if (!norm(d.firma).includes(norm(p.firma).split(' ').slice(0, 2).join(' '))) abw.push('Firma'); if (String(d.register).replace(/\s/g, '').toUpperCase() !== p.hrb.replace(/\s/g, '').toUpperCase() && p.rf !== 'e.K.') abw.push('Registernummer'); }
   const ausweis = BL.L(S).filter(b => b.kunde === p.id && b.art === 'ausweis').pop();
   const legit = !!ausweis && !ausweis.abgelaufen;
@@ -185,4 +186,18 @@ function beziehungEnde(S, d) {
   }
   p.beziehung.status = B.kontenVon(S, p.id).length ? 'offen' : 'beendet'; p.beziehung.ende = S.zeit; p.gehaltHier = false; p.kunde = false;
 }
-module.exports = { beziehungKuendigen, beziehungEnde, gwg, kundeAnlegen, kontoEroeffnen, termin, kasse, bargeldBestellen, prosegur, service };
+// Kontaktdaten nachtragen/ändern (z. B. nach Rückruf oder Unzustellbar-Meldung)
+function kontaktAendern(S, { bid, tel, mail }) {
+  const p = C.buerger(S, bid); if (!p || !p.stamm) return fehler('Kunde nicht gefunden.');
+  mail = String(mail || '').trim(); if (mail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail)) return fehler('Die E-Mail-Adresse sieht nicht gültig aus.');
+  p.stamm.tel = String(tel || '').trim(); p.stamm.mail = mail;
+  const nt = x => String(x || '').replace(/[^\d]/g, ''); p.stamm.abweichungen = (p.stamm.abweichungen || []).filter(a => a !== 'Telefon' && a !== 'E-Mail');
+  if (p.stamm.tel && nt(p.stamm.tel) !== nt(p.tel)) p.stamm.abweichungen.push('Telefon'); if (mail && mail.toLowerCase() !== String(p.mail).toLowerCase()) p.stamm.abweichungen.push('E-Mail');
+  notiz(S, { bid, text: 'Kontaktdaten geändert' + (p.stamm.tel ? ' · Tel. ' + p.stamm.tel : '') + (mail ? ' · ' + mail : ''), auto: true });
+  return { ok: true };
+}
+function notiz(S, { bid, text, auto }) {
+  const p = C.buerger(S, bid); if (!p) return fehler('Kunde nicht gefunden.'); text = String(text || '').trim().slice(0, 1000); if (!text) return fehler('Notiz ist leer.');
+  (p.notizen = p.notizen || []).push({ z: S.zeit, text, auto: !!auto }); return { ok: true };
+}
+module.exports = { kontaktAendern, notiz, beziehungKuendigen, beziehungEnde, gwg, kundeAnlegen, kontoEroeffnen, termin, kasse, bargeldBestellen, prosegur, service };

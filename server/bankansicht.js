@@ -39,7 +39,43 @@ function kunde(S, id) {
   const antraege = KR.A(S).filter(a => a.kunde === p.id).map(a => ({ id: a.id, nr: a.nr, art: a.art, betrag: a.betrag, status: a.status }));
   const besuch = FI.F(S).aktuell && FI.besuch(S, FI.F(S).aktuell).bid === p.id;
   const vg = FI.F(S).liste.slice().reverse().find(v => v.bid === p.id && ['kredit', 'baufi', 'firma'].includes(v.typ)); const wunschArt = vg ? ({ kredit: 'raten', baufi: 'baufi', firma: 'firma' })[vg.typ] : (p.typ === 'firma' ? 'firma' : 'raten');
-  return { id: p.id, typ: p.typ, stamm: p.stamm ? { ...p.stamm, seit: K.datum(p.stamm.angelegt) } : null, verstorben: p.verstorben ? K.datum(p.verstorben) : null, beziehung: p.beziehung ? { art: p.beziehung.art, status: p.beziehung.status, wirksam: K.datum(p.beziehung.wirksam), beleg: p.beziehung.beleg, sperre: !!p.keineNeuaufnahme } : null, anzeige: kname(S, p.id), konten, kredite, belege, antraege, besuch, wunschArt, gwg: (S.gwg || []).filter(g => g.kunde === p.id) };
+  const akte = kundenAkte(S, p, konten, kredite);
+  return { ...akte, id: p.id, typ: p.typ, stamm: p.stamm ? { ...p.stamm, seit: K.datum(p.stamm.angelegt) } : null, verstorben: p.verstorben ? K.datum(p.verstorben) : null, beziehung: p.beziehung ? { art: p.beziehung.art, status: p.beziehung.status, wirksam: K.datum(p.beziehung.wirksam), beleg: p.beziehung.beleg, sperre: !!p.keineNeuaufnahme } : null, anzeige: kname(S, p.id), konten, kredite, belege, antraege, besuch, wunschArt, gwg: (S.gwg || []).filter(g => g.kunde === p.id) };
+}
+// Kundenakte: Profil aus Gesprächen, offene Vorgänge, Hinweise, Kontakthistorie
+const TYPNAME = { konto: 'Girokonto', anlage: 'Geldanlage', kredit: 'Privatkredit', baufi: 'Baufinanzierung', firma: 'Firmenfinanzierung', service: 'Service' };
+function kundenAkte(S, p, konten, kredite) {
+  const key = 'b:' + p.id; const besuche = FI.F(S).liste.filter(v => v.bid === p.id);
+  const fakt = k => { for (const v of besuche.slice().reverse()) { const f = v.fakten[k]; if (f && f.bekannt) return f.text; } return null; };
+  const profil = { beruf: fakt('beruf'), netto: fakt('einkommen'), familie: fakt('familie'), wohnen: fakt('wohnen'), kontakt: fakt('kontakt') };
+  const aus = BL.L(S).filter(b => b.kunde === p.id && b.art === 'ausweis').pop();
+  const legit = aus ? { beleg: aus.id, nr: aus.inhalt && aus.inhalt.nr, gueltig: aus.inhalt && aus.inhalt.gueltig, adresse: aus.inhalt && aus.inhalt.adresse, inhalt: aus.inhalt, abgelaufen: !!aus.abgelaufen, datum: K.datum(aus.z) } : null;
+  const vorgaenge = []; const hinweise = [];
+  for (const k of konten) {
+    const zv = k.zv; if (zv) {
+      const w = zv.wechsel; if (w && !['fertig', 'gescheitert'].includes(w.status)) { const n = w.liste.length, e = w.liste.filter(x => x.erledigt || x.weg).length; vorgaenge.push({ titel: 'Kontowechsel', text: `von ${w.bankName}${n ? ` · Liste da, ${e} von ${n} umgesetzt` : ' · ' + w.status}`, st: w.status === 'erfasst' ? 'r' : 'o', stText: w.status === 'erfasst' ? `anfragen bis ${w.fristAnf}` : w.fristUmsetzung ? 'Frist ' + w.fristUmsetzung.slice(0, 6) : w.status, konto: k.id }); if (w.status === 'erfasst') hinweise.push({ w: 1, text: `Kontowechsel: Anfrage an die ${w.bankName} bis ${w.fristAnf} stellen` }); }
+      for (const a of zv.anliegen) { vorgaenge.push({ titel: a.titel, text: `${a.text ? a.text.slice(0, 90) : ''} (${a.kanal === 'mail' ? 'Mail' : 'Filiale'} vom ${a.datum})`, st: 'r', stText: 'offen', konto: k.id }); hinweise.push({ w: 1, text: a.titel + ': ' + (a.text || '').slice(0, 80) }); }
+    }
+    for (const c of k.karten || []) if (['beantragt', 'bestellt'].includes(c.status)) vorgaenge.push({ titel: c.stufeName, text: c.status === 'beantragt' ? 'beantragt, PAYONE prüft' : `bestellt, kommt ca. ${c.ankunftText || ''}`, st: 'n', stText: 'wartet', konto: k.id });
+    if (k.faellig && k.faellig - S.zeit < 60 * K.TAG && k.faellig > S.zeit) hinweise.push({ w: 0, text: `${k.name} wird am ${k.faelligText} fällig – Anschlussangebot machen` });
+    if (k.sperrenListe && k.sperrenListe.length) hinweise.push({ w: 1, text: `Konto ${k.nr}: ${k.sperrenListe.map(x => x.name).join(', ')}` });
+    if (k.produkt === 'giro' && k.saldo < -(k.dispo || 0)) hinweise.push({ w: 1, text: `Girokonto überzogen: ${k.saldo.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €` });
+  }
+  for (const a of KR.A(S).filter(a => a.kunde === p.id && a.status === 'in_pruefung')) vorgaenge.push({ titel: 'Kreditantrag ' + a.nr, text: `${(S.produkte[a.art] || {}).name || a.art}, ${a.betrag.toLocaleString('de-DE')} €`, st: 'o', stText: 'bis ' + K.datum(a.frist), antrag: a.id });
+  for (const k of kredite) if (k.rueckstand) hinweise.push({ w: 1, text: `Darlehen ${k.nr}: ${k.rueckstand} Rate(n) im Rückstand, Mahnstufe ${k.mahnstufe}` });
+  if (p.stamm && !p.stamm.tel && !p.stamm.mail) hinweise.push({ w: 1, text: 'Keine Telefonnummer und keine E-Mail hinterlegt – beim nächsten Kontakt erfragen' });
+  else if (p.stamm && !p.stamm.mail) hinweise.push({ w: 0, text: 'Keine E-Mail-Adresse hinterlegt' });
+  if (legit && legit.abgelaufen) hinweise.push({ w: 1, text: 'Ausweis abgelaufen – neue Legitimation nötig' });
+  const gm = String(p.geb || '').match(/^(\d\d)\.(\d\d)\./); if (gm) { const j = K.jahr(S.zeit); for (const jj of [j, j + 1]) { const z = K.zeitVon(`${jj}-${gm[2]}-${gm[1]}`); const t = Math.ceil((z - K.tagBeginn(S.zeit)) / K.TAG); if (t >= 0 && t <= 14) { hinweise.push({ w: 0, text: t === 0 ? 'Hat heute Geburtstag' : `Geburtstag in ${t} Tag${t === 1 ? '' : 'en'}` }); break; } } }
+  const hist = [];
+  for (const m of S.mails) { if (m.z > S.zeit) continue; if (m.von === key) hist.push({ z: m.z, art: 'Mail', text: `„${m.betreff}“`, mail: m.id }); else if (m.von === 'MIL' && m.an === key) hist.push({ z: m.z, art: 'Mail an Kunde', text: `„${m.betreff}“`, mail: m.id }); }
+  for (const v of besuche) { if (v.status === 'wartet' || v.status === 'gegangen' && !v.dialog.length) continue; hist.push({ z: v.z, art: v.kanal === 'mail' ? 'Anfrage' : v.status === 'gegangen' ? 'Filiale (gegangen)' : 'Filiale', text: `${TYPNAME[v.typ] || v.typ}${v.fakten.anliegen && v.fakten.anliegen.bekannt ? ': ' + v.fakten.anliegen.text.slice(0, 90) : ''}` }); }
+  for (const a of KR.A(S).filter(a => a.kunde === p.id)) hist.push({ z: a.z, art: 'Kreditakte', text: `Antrag ${a.nr} über ${a.betrag.toLocaleString('de-DE')} € angelegt (${a.status.replace('_', ' ')})`, antrag: a.id });
+  for (const k of konten) hist.push({ z: k.eroeffnet, art: 'Konto', text: `${k.name} ${k.nr} eröffnet` });
+  for (const n of p.notizen || []) hist.push({ z: n.z, art: n.auto ? 'System' : 'Notiz', text: n.text });
+  for (const a of S.anrufe || []) if (a.von === key) hist.push({ z: a.z, art: a.ausgehend ? 'Anruf (ausgehend)' : 'Anruf', text: (a.dialog[0] && a.dialog[0].text || '').slice(0, 80) });
+  hist.sort((a, b) => b.z - a.z);
+  return { profil, legit, vorgaenge, hinweise, historie: hist.slice(0, 40).map(h => ({ ...h, datum: K.datum(h.z), uhr: K.uhr(h.z) })), alter: p.alter, geschlecht: p.g };
 }
 function kreditZeile(S, k) { return { id: k.id, nr: k.nr, kunde: k.kunde, kundeName: kname(S, k.kunde), art: k.art, artName: (S.produkte[k.art] || {}).name, betrag: k.betrag, rest: k.rest, zins: k.zins, lz: k.lz, rate: k.rate, rating: k.rating, status: k.status, rueckstand: k.rueckstand, rueckBetrag: k.rueckBetrag, mahnstufe: k.mahnstufe, grund: k.grundBekannt ? KR.GRUENDE[k.grund] : null, ratenpause: k.ratenpause || 0, ratenpauseGenutzt: !!k.ratenpauseGenutzt, gestreckt: !!k.gestreckt, inkasso: !!k.inkasso, grundschuld: k.grundschuld, ewb: k.ewb, beginn: K.datum(k.beginn), sicherheit: k.sicherheit, filiale: k.filiale }; }
 function bestand(S) { return B.B(S).kredite.filter(k => k.status !== 'abgeschrieben' || S.zeit - k.ende < 90 * K.TAG).slice(-500).reverse().map(k => kreditZeile(S, k)); }
@@ -53,7 +89,9 @@ function bankos(S, q = {}) {
   const f = FI.F(S); if (f.aktuell) { const v = FI.besuch(S, f.aktuell); const p = C.buerger(S, v.bid); out.besuch = { id: v.id, bid: v.bid, name: (v.fragen.includes('person') || p.kunde) ? (p.typ === 'firma' ? p.firma : `${p.v} ${p.n}`) : 'Kunde am Beratungsplatz', stamm: !!p.stamm, typ: v.typ, firma: p.typ === 'firma' }; }
   switch (out.bereich) {
     case 'start': out.cockpit = cockpit(S); break;
-    case 'kunden': out.kunden = kunden(S, q.q); if (q.id) out.kunde = kunde(S, +q.id); break;
+    case 'kunden': out.kunden = kunden(S, q.q); if (q.id) out.kunde = kunde(S, +q.id);
+      out.produktListe = Object.entries(S.produkte).filter(([, p]) => p.art === 'einlage').map(([id, p]) => ({ id, name: p.name, zins: p.zins, gebuehr: p.gebuehr || 0, dispo: p.dispo || 0, lz: p.lz || 0, konk: id === 'giro' ? null : M.bester(S, id) }));
+      out.konkGiro = D.KONKURRENZ.map(k => ({ name: k.name, gebuehr: S.markt.konk[k.id].gebuehr })); out.minDatum = K.datum(require('../sim/zahlungsverkehr.js').minDatum ? require('../sim/zahlungsverkehr.js').minDatum(S) : S.zeit + 18 * K.TAG); out.visa = require('../sim/karten.js').VISA; break;
     case 'kasse': out.kasse = B.B(S).kasse; out.letzte = B.B(S).konten.flatMap(k => k.umsaetze.filter(u => /Bar/.test(u.text)).map(u => ({ ...u, konto: k.nr, name: kname(S, k.kunde), datum: K.datum(u.z), uhr: K.uhr(u.z) }))).sort((a, b) => b.z - a.z).slice(0, 30); out.prosegur = S.termine.filter(t => t.typ === 'kunde' && t.daten.art === 'prosegur').map(t => ({ datum: K.datum(t.z), betrag: t.daten.betrag, richtung: t.daten.richtung })); break;
     case 'kredit': out.antraege = antraege(S); if (q.id) out.akte = KR.ansicht(S, +q.id); break;
     case 'bestand': out.bestand = bestand(S); break;

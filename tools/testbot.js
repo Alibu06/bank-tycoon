@@ -14,7 +14,7 @@ function filiale(S) {
   for (const k of Object.keys(v.fakten)) A.aktion(S, 'filiale_fragen', { frage: k });
   if (v.mit.length > 1) A.aktion(S, 'filiale_unterlagen', { liste: v.mit.filter(d => d !== 'bareinzahlung') });
   const p = C.buerger(S, v.bid);
-  if (v.typ !== 'service' && !p.stamm) ak(S, 'kunde_anlegen', p.typ === 'firma' ? { bid: p.id, firma: p.firma, register: p.hrb, name: p.n, vorname: p.v, geb: p.geb, strasse: p.strasse, plz: p.plz, ort: p.ort, wb: `${p.v} ${p.n}` } : { bid: p.id, name: p.n, vorname: p.v, geb: p.geb, strasse: p.strasse, plz: p.plz, ort: p.ort, ausweis: p.ausweis });
+  if (v.typ !== 'service' && !p.stamm) ak(S, 'kunde_anlegen', p.typ === 'firma' ? { bid: p.id, firma: p.firma, register: p.hrb, name: p.n, vorname: p.v, geb: p.geb, strasse: p.strasse, plz: p.plz, ort: p.ort, wb: `${p.v} ${p.n}`, tel: p.tel, mail: p.mail } : { bid: p.id, name: p.n, vorname: p.v, geb: p.geb, strasse: p.strasse, plz: p.plz, ort: p.ort, ausweis: p.ausweis, tel: p.tel, mail: p.mail });
   const w = v.wunsch;
   if (v.typ === 'konto') { const ko = ak(S, 'konto_eroeffnen', { bid: p.id, produkt: 'giro', gebuehr: Math.min(S.produkte.giro.gebuehr, w.maxGebuehr) }); if (ko.konto && p.typ !== 'firma') { let z = K.inDiensttagen(S.zeit, 13); ak(S, 'zkg_erfassen', { konto: ko.konto, iban: ZV.alt(S, p).iban, datum: K.datum(z) }); ak(S, 'karte_giro', { konto: ko.konto }); if (w.visa) ak(S, 'karte_visa', { konto: ko.konto, stufe: 'classic', limit: Math.max(500, Math.min(2500, Math.round((p.netto || 1000) * 0.8 / 100) * 100)) }); } }
   if (v.typ === 'anlage' && !(v.wahr && v.wahr.geldwaesche)) ak(S, 'konto_eroeffnen', { bid: p.id, produkt: w.produkt, zins: Math.max(S.produkte[w.produkt].zins, w.minZins) });

@@ -51,9 +51,13 @@ const AKTIONEN = {
   },
   mail_neu(S, { an, betreff, text, anh, cc, wichtig, kat, sig, dateien }) {
     if (!an) return fehler('Kein Empfänger');
+    // Kundinnen und Kunden erreicht man nur über die Adresse, die in BankOS steht (es sei denn, sie haben selbst geschrieben)
+    let unzustellbar = null;
+    if (String(an).startsWith('b:')) { const p = C.buerger(S, an.slice(2)); const selbst = (S.mails || []).some(m => m.von === an); if (p && p.stamm && !selbst) { if (!p.stamm.mail) return fehler(`Für ${p.v} ${p.n} ist keine E-Mail-Adresse hinterlegt. Im Gespräch erfragen und in der Kundenakte eintragen.`); if (p.stamm.mail.trim().toLowerCase() !== String(p.mail).toLowerCase()) unzustellbar = p.stamm.mail; } }
     const xl = require('./excel.js').anhaengen(S, anh);
     const belege = pdfAnhaenge(S, dateien);
     const g = C.gesendet(S, { an, betreff, text, xl, belege }); OL.zusatz(S, g, { cc, wichtig, kat }); if (sig === false) g.ohneSig = true;
+    if (unzustellbar) { C.mail(S, { von: 'x:postmaster', betreff: `Unzustellbar: ${betreff || ''}`, text: `Die Nachricht konnte nicht zugestellt werden.\n\nEmpfänger: ${unzustellbar}\nGrund: 550 5.1.1 Mailbox unknown – Adresse existiert nicht.\n\nBitte prüfen Sie die E-Mail-Adresse in der Kundenakte.`, zeit: S.zeit + 2 }); return { gesendet: g.id }; }
     F.ereignis(S, { typ: 'mail_an', an, text, betreff, xl, belege: belege.map(b => b.id) });
     OL.ccEreignisse(S, g, { text, betreff, xl });
     return { gesendet: g.id };
@@ -94,6 +98,7 @@ const AKTIONEN = {
     const p = C.person(S, an); if (!p || !p.name || p.typ === 'unbekannt') return fehler('Unbekannt');
     const handled = F.ereignis(S, { typ: 'anruf_an', an, text: '' });
     const vorher = S.anrufe.find(a => a.von === an && a.status === 'aktiv' && a.ausgehend); if (vorher) return { anruf: vorher.id };
+    if (an.startsWith('b:') && p.b && p.b.stamm) { const nt = x => String(x || '').replace(/[^\d]/g, ''); if (!p.b.stamm.tel) return fehler(`Für ${p.name} ist keine Telefonnummer hinterlegt.`); if (nt(p.b.stamm.tel) !== nt(p.b.tel)) { const a = { id: C.nid(S), von: an, name: p.name, nummer: p.b.stamm.tel, z: S.zeit, beginn: S.zeit, status: 'beendet', ausgehend: true, fall: null, art: 'telefon', dialog: [{ von: an, text: '(Ansage) Kein Anschluss unter dieser Nummer.', z: S.zeit }], optionen: [] }; S.anrufe.push(a); return { anruf: a.id }; } }
     let erreichbar = C.R(S).chance(p.typ === 'buerger' ? 0.75 : 0.9);
     if (p.typ === 'kollege' && p.b.abwesend) erreichbar = C.R(S).chance(0.3);
     const melde = p.typ === 'extern' ? `${p.vname ? p.vname.replace(/^(Herr|Frau) /, '') + ', ' : ''}${p.name.replace(/^.*\((.*)\)$/, '$1')}, guten Tag?` : p.typ === 'buerger' ? `${p.nachname}?` : `${p.vorname || p.name}, hallo?`;
@@ -110,6 +115,8 @@ const AKTIONEN = {
 
   // ---------- BankOS
   kunde_kuendigen(S, d) { return KU.beziehungKuendigen(S, d); },
+  kunde_kontakt(S, d) { return KU.kontaktAendern(S, d); },
+  kunde_notiz(S, d) { return KU.notiz(S, d); },
   kunde_anlegen(S, d) { return KU.kundeAnlegen(S, d); },
   konto_eroeffnen(S, d) { return KU.kontoEroeffnen(S, d); },
   kasse(S, d) { return KU.kasse(S, d); },

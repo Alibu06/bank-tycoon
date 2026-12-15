@@ -96,7 +96,7 @@ test('Gespräch Girokonto: Kunde versteht Karte, Kreditkarte, Kontowechsel', () 
   assert.ok(!/Wie meinen Sie/.test(f('Möchten Sie, dass ich Ihnen eine Girokarte bestelle?')));
   A.aktion(S, 'karte_giro', { konto: k.id });
   assert.ok(/schon bestellt/.test(f('Soll ich Ihnen eine Bankkarte bestellen?')));
-  assert.ok(!/Wie meinen Sie|Laufende Kredite|Kredit/.test(f('Möchten Sie auch eine Kreditkarte?')));
+  { const x = f('Möchten Sie auch eine Kreditkarte?'); assert.ok(!/Wie meinen Sie|Laufende Kredite|\bKredit\b/.test(x), x); }
 });
 
 test('Kurze Antworten: passende Vorgabe für die KI statt Anliegen', () => {

@@ -10,12 +10,12 @@ const M = require('./markt.js');
 const OEFFNUNG = [[9 * 60, 12 * 60 + 30], [14 * 60, 17 * 60]];
 const FRAGEN = {
   altkonto: 'Bei welcher Bank ist Ihr bisheriges Konto? Wie lautet die IBAN?',
-  anliegen: 'Was kann ich für Sie tun?', person: 'Darf ich Ihren Ausweis sehen?', beruf: 'Was machen Sie beruflich, und seit wann?', einkommen: 'Wie hoch ist Ihr Nettoeinkommen im Monat?',
+  anliegen: 'Was kann ich für Sie tun?', person: 'Darf ich Ihren Ausweis sehen?', kontakt: 'Unter welcher Telefonnummer und E-Mail-Adresse erreiche ich Sie?', beruf: 'Was machen Sie beruflich, und seit wann?', einkommen: 'Wie hoch ist Ihr Nettoeinkommen im Monat?',
   wohnen: 'Wohnen Sie zur Miete? Wie hoch ist die Warmmiete?', familie: 'Wie viele Personen leben in Ihrem Haushalt?', partner: 'Leben Sie mit jemandem zusammen? Wer ist das?', p_beruf: 'Was macht Ihr Partner bzw. Ihre Partnerin beruflich?', p_einkommen: 'Wie viel verdient Ihr Partner bzw. Ihre Partnerin netto?', kredite: 'Haben Sie laufende Kredite oder Ratenzahlungen?',
   zweck: 'Wofür brauchen Sie das Geld?', betrag: 'Um welchen Betrag geht es?', laufzeit: 'An welche Laufzeit oder Rate haben Sie gedacht?', sicherheit: 'Welche Sicherheiten oder welches Eigenkapital bringen Sie mit?',
   herkunft: 'Woher stammt das Geld?', vergleich: 'Haben Sie schon Angebote anderer Banken?', firma: 'Wie laufen die Geschäfte (Umsatz, Gewinn)?',
 };
-const WORTE = { altkonto: ['bisherige bank', 'bisherigen bank', 'alte bank', 'alten bank', 'altes konto', 'bisheriges konto', 'iban', 'welcher bank', 'wo haben sie ihr konto', 'wo ist ihr konto'], anliegen: ['anliegen', 'was kann ich', 'helfen'], person: ['ausweis', 'name', 'geburt', 'adresse', 'wohnhaft'], beruf: ['beruf', 'arbeit', 'arbeitgeber', 'job', 'seit wann', 'tätig'], einkommen: ['netto', 'einkommen', 'verdien', 'gehalt', 'rente'], wohnen: ['miete', 'wohn', 'eigentum'], familie: ['haushalt', 'kinder', 'familie', 'verheiratet', 'personen'], kredite: ['kredit', 'raten', 'schulden', 'finanzierung', 'leasing', 'verbindlich'], zweck: ['wofür', 'zweck', 'verwend', 'brauchen sie'], betrag: ['betrag', 'wie viel', 'wieviel', 'höhe', 'summe'], laufzeit: ['laufzeit', ' rate', 'monatlich', 'jahre'], sicherheit: ['sicherheit', 'eigenkapital', 'grundschuld', 'bürg'], herkunft: ['herkunft', 'woher', 'stammt', 'quelle'], vergleich: ['angebot', 'andere bank', 'vergleich', 'konkurrenz', 'sparkasse'], firma: ['umsatz', 'gewinn', 'geschäft', 'firma', 'betrieb', 'bwa'] };
+const WORTE = { altkonto: ['bisherige bank', 'bisherigen bank', 'alte bank', 'alten bank', 'altes konto', 'bisheriges konto', 'iban', 'welcher bank', 'wo haben sie ihr konto', 'wo ist ihr konto'], anliegen: ['anliegen', 'was kann ich', 'helfen'], person: ['ausweis', 'name', 'geburt', 'adresse', 'wohnhaft'], kontakt: ['telefon', 'handy', 'rufnummer', 'e-mail', 'email', 'mailadresse', 'erreiche ich', 'erreichen', 'kontaktdaten'], beruf: ['beruf', 'arbeit', 'arbeitgeber', 'job', 'seit wann', 'tätig'], einkommen: ['netto', 'einkommen', 'verdien', 'gehalt', 'rente'], wohnen: ['miete', 'wohn', 'eigentum'], familie: ['haushalt', 'kinder', 'familie', 'verheiratet', 'personen'], kredite: ['kredit', 'raten', 'schulden', 'finanzierung', 'leasing', 'verbindlich'], zweck: ['wofür', 'zweck', 'verwend', 'brauchen sie'], betrag: ['betrag', 'wie viel', 'wieviel', 'höhe', 'summe'], laufzeit: ['laufzeit', ' rate', 'monatlich', 'jahre'], sicherheit: ['sicherheit', 'eigenkapital', 'grundschuld', 'bürg'], herkunft: ['herkunft', 'woher', 'stammt', 'quelle'], vergleich: ['angebot', 'andere bank', 'vergleich', 'konkurrenz', 'sparkasse'], firma: ['umsatz', 'gewinn', 'geschäft', 'firma', 'betrieb', 'bwa'] };
 const zuordnen = text => { const t = String(text || '').toLowerCase(); return Object.entries(WORTE).filter(([, w]) => w.some(x => t.includes(x))).map(([k]) => k); };
 // Fragen nach dem Partner / der Partnerin („Wie viel verdient Ihre Frau?“) gehen an die Angaben zur zweiten Person
 const PARTNERW = /partner|lebensgef|ehefrau|ehemann|ehepartner|gatt(e|in)|freundin|\bfreund\b|verlobt|verheiratet|ihre frau|ihr mann|ihrer frau|ihrem mann|ihres mannes|wer ist wir|wer ist „wir|mit wem|mitantrag|zweite[rn]? (person|einkommen|verdiener)/i;
@@ -293,7 +293,11 @@ function bauen(S, v, p, r) {
   const fk = (k, text) => { v.fakten[k] = { text, bekannt: false }; };
   const docs = ['ausweis'];
   const ichBin = p.typ === 'firma' ? `${p.g === 'w' ? 'Frau' : 'Herr'} ${p.n} von der ${p.firma}` : `${p.v} ${p.n}`;
-  fk('person', p.typ === 'firma' ? `Hier, bitte. ${p.v} ${p.n}, ich bin ${p.rf === 'e.K.' ? 'Inhaber' + (p.g === 'w' ? 'in' : '') : 'Geschäftsführer' + (p.g === 'w' ? 'in' : '')} der ${p.firma}.` : `Bitte schön. ${p.v} ${p.n}, ich wohne ${p.strasse} in ${p.ort}.`);
+  // Manche sind gerade umgezogen: der Ausweis zeigt noch die alte Anschrift (Ausweisleser != Angabe)
+  if (p.typ === 'privat' && !p.stamm && !p.ausweisAdresse && r.chance(0.13)) p.ausweisAdresse = { strasse: `${r.pick(D.STRASSEN)[0]} ${r.int(1, 70)}`, plz: r.pick(['53721', '53757', '53773', '53840', '53111']), ort: '' };
+  if (p.ausweisAdresse && !p.ausweisAdresse.ort) p.ausweisAdresse.ort = { 53721: 'Siegburg', 53757: 'Sankt Augustin', 53773: 'Hennef', 53840: 'Troisdorf', 53111: 'Bonn' }[p.ausweisAdresse.plz];
+  fk('person', p.typ === 'firma' ? `Hier, bitte. ${p.v} ${p.n}, ich bin ${p.rf === 'e.K.' ? 'Inhaber' + (p.g === 'w' ? 'in' : '') : 'Geschäftsführer' + (p.g === 'w' ? 'in' : '')} der ${p.firma}.` : `Bitte schön. ${p.v} ${p.n}, ich wohne ${p.strasse} in ${p.ort}.${p.ausweisAdresse && !p.stamm ? ` Im Ausweis steht noch meine alte Adresse, ich bin vor drei Wochen umgezogen – die Meldebestätigung vom Bürgeramt habe ich dabei.` : ''}`);
+  fk('kontakt', p.typ === 'firma' ? `Im Büro unter ${p.tel}, per E-Mail an ${p.mail}.` : `Am besten auf dem Handy, ${p.tel}. Und meine E-Mail ist ${p.mail}.`);
   if (p.typ === 'privat') {
     fk('beruf', p.brutto ? `Ich bin ${berufForm(p)} bei ${p.ag}, ${p.seit ? 'seit ' + p.seit + ' Jahren' : 'seit ein paar Monaten'}${p.seit < 1 ? ', noch in der Probezeit' : ''}.` : 'Ich bin in Rente.');
     fk('wohnen', p.miete ? `Zur Miete, warm ${eur(p.miete)}.` : 'Wir wohnen im eigenen Haus, das ist abbezahlt.');
@@ -451,6 +455,7 @@ function verabschieden(S, { text }) {
   if (v.giroNeu && !v.girocard) maengel.push('Keine girocard zum neuen Girokonto bestellt');
   if (v.wunsch && v.wunsch.visa && !v.visa && !v.visaNein && v.giroNeu) maengel.push('Kreditkartenwunsch (Visa) nicht bearbeitet');
   if (v.typ !== 'service' && !v.fragen.includes('person') && !v.uebergeben.includes('ausweis')) maengel.push('Ausweis nicht gesehen (Legitimation fehlt)');
+  if (p.stamm && p.stamm.angelegt >= v.z && !p.stamm.tel && !p.stamm.mail) maengel.push('Keine Kontaktdaten (Telefon/E-Mail) erfasst');
   const d = maengel.length ? -2 : 1.2; C.wert(S, { kunden: d, ruf: maengel.length ? -0.5 : 0.4 }, `Beratung ${p.v || p.firma}`);
   v.maengel = maengel; S.stat = S.stat || {}; S.stat.beratungen = (S.stat.beratungen || 0) + 1;
   return { ok: true, maengel };

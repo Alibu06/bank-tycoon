@@ -370,4 +370,5 @@ function ansicht(S, k) {
   };
 }
 
-module.exports = { alt, profil, ibanOk, ibanAus, ibanFormat, erfassen, anfordern, korrigieren, umsetzen, tag, termin, rueckgabe, sperren, entsperren, ablehnen, dauerauftrag, auszug, ansicht, besuchsAnliegen, anliegenNeu, wechselVon, Z };
+const minDatum = S => GT(S.zeit, 12);
+module.exports = { minDatum, alt, profil, ibanOk, ibanAus, ibanFormat, erfassen, anfordern, korrigieren, umsetzen, tag, termin, rueckgabe, sperren, entsperren, ablehnen, dauerauftrag, auszug, ansicht, besuchsAnliegen, anliegenNeu, wechselVon, Z };

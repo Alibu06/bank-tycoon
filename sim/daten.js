@@ -73,6 +73,7 @@ const KONKURRENZ = [
 
 // Externe Stellen (Mail, Telefon)
 const EXTERN = {
+  postmaster: { name: 'Mail Delivery System', kurz: 'MD', mail: 'MAILER-DAEMON@mkb.de', art: 'Unzustellbarkeitsmeldung' },
   bafin: { name: 'Dr. Martina Reuter (BaFin, Referat BA 52)', kurz: 'MR', mail: 'martina.reuter@bafin.de', tel: '0228 4108-2752', art: 'förmlich, genau, fristbewusst', vname: 'Dr. Reuter' },
   buba: { name: 'Klaus Albers (Deutsche Bundesbank, HV Düsseldorf)', kurz: 'KA', mail: 'klaus.albers@bundesbank.de', tel: '0211 874-2210', art: 'sachlich, hilfsbereit, korrekt', vname: 'Herr Albers' },
   meldewesen: { name: 'Bundesbank ExtraNet – Meldewesen', kurz: 'BB', mail: 'noreply-extranet@bundesbank.de', art: 'System' },

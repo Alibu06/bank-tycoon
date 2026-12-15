@@ -13,11 +13,15 @@ const BELEG = { ausweis: 'Ausweis', gehalt: 'Gehaltsabrechnung', kontoauszug: 'K
 export default class BankOS extends App {
   constructor(shell, opt = {}) { super(shell); this.b = opt.bereich || 'start'; this.id = null; this.tab = 'uebersicht'; this.neu = !!opt.besuch; this.msg = null; this.sel = null; this.stichtag = 'aktuell'; }
   sigKey() { return 'bankos'; }
-  oeffnen(opt = {}) { if (opt.bereich) this.b = opt.bereich; if (opt.besuch) { this.b = 'kunden'; this.neu = true; this.id = null; } if (opt.id) this.id = opt.id; this.aktualisieren(); }
+  oeffnen(opt = {}) { if (opt.bereich) this.b = opt.bereich; if (opt.besuch) { this.b = 'kunden'; this.neu = true; this.id = null; this.wiz = null; } if (opt.id) this.id = opt.id; this.aktualisieren(); }
   async aktualisieren() {
+    if (this.b !== 'kunden') this.wiz = null;
+    if (this.wiz) this.id = this.wiz.bid;
     const q = { bereich: this.b }; if (this.id) q.id = this.id; if (this.q) q.q = this.q;
     this.d = await api.get('/api/bankos', q);
-    if (this.b === 'kunden' && this.neu && this.d.besuch) this.besuchDetail = await api.get('/api/bankos', { bereich: 'kunden', id: this.d.besuch.bid }).then(x => x.kunde);
+    // Kunde am Beratungsplatz: Neukunde -> Kontoeröffnung als Vorgang, Bestandskunde -> Kundenakte
+    if (this.b === 'kunden' && this.neu) { const b = this.d.besuch; this.neu = false; if (b && !b.stamm) { this.wiz = { bid: b.bid, schritt: 1 }; return this.aktualisieren(); } if (b) { this.id = b.bid; return this.aktualisieren(); } }
+    this.fd = this.wiz && this.d.besuch && this.d.besuch.bid === this.wiz.bid ? await api.get('/api/filiale') : null;
     this.render();
   }
   async tu(typ, daten, ok) { const r = await api.aktion(typ, daten); if (r.fehler) { this.msg = { err: r.fehler, liste: r.liste }; } else { this.msg = ok ? { ok: typeof ok === 'function' ? ok(r) : ok } : null; } await this.shell.sofort(); await this.aktualisieren(); return r; }
@@ -32,10 +36,11 @@ export default class BankOS extends App {
       <div class="bo-main"><div class="bo-top"><input data-k="suche" placeholder="Kunde, Kontonummer, Darlehen … (Enter)" value="${esc(this.q || '')}">${d.besuch ? `<span class="bo-bes" data-a="besuch">Am Platz: ${esc(d.besuch.name)}</span>` : ''}<div class="r"><span>${d.heute} · ${d.uhr}</span><span class="bo-me">AM</span></div></div>
       <div class="bo-body" data-s="body-${this.b}">${this.msg ? (this.msg.err ? `<div class="bo-err">${esc(this.msg.err)}${this.msg.liste ? '<ul style="margin:4px 0 0 18px;padding:0">' + this.msg.liste.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}</div>` : `<div class="bo-hint">${esc(this.msg.ok)}</div>`) : ''}${body}</div>
       <div class="bo-st"><span><i></i>Verbunden · Rechenzentrum Köln</span><span>Mandant MKB · Filiale 001 Siegburg</span><span class="rt">Benutzer MILOVANOVIC (Vorstand)</span></div></div>${this.modal || (this.kontoM ? this.kontoModal() : '')}</div>`);
+    const ws = $('[data-k="wsag"]', this.el); if (ws) ws.onkeydown = e => { if (e.key === 'Enter') this.a_wSagen(); };
     const s = $('[data-k="suche"]', this.el); if (s) s.onkeydown = e => { if (e.key === 'Enter') { this.q = s.value.trim(); this.b = 'kunden'; this.id = null; this.neu = false; this.msg = null; this.aktualisieren(); } };
   }
-  a_nav(v) { this.b = v; this.id = null; this.neu = false; this.msg = null; this.modal = null; this.kontoM = null; this.sel = null; this.tab = 'uebersicht'; this.aktualisieren(); }
-  a_besuch() { this.b = 'kunden'; this.msg = null; const b = this.d.besuch; if (b.stamm) { this.id = b.bid; this.neu = false; } else { this.neu = true; this.id = null; } this.aktualisieren(); }
+  a_nav(v) { this.b = v; this.id = null; this.wiz = null; this.neu = false; this.msg = null; this.modal = null; this.kontoM = null; this.sel = null; this.tab = 'uebersicht'; this.aktualisieren(); }
+  a_besuch() { this.b = 'kunden'; this.msg = null; this.modal = null; this.kontoM = null; const b = this.d.besuch; if (this.wiz && this.wiz.bid === b.bid) return this.render(); this.wiz = null; if (b.stamm) { this.id = b.bid; this.neu = false; } else { this.wiz = { bid: b.bid, schritt: 1 }; } this.aktualisieren(); }
   a_zu() { this.modal = null; this.render(); }
   a_beleg(v) { this.shell.oeffne('acrobat', { beleg: +v }); }
   a_rechnungPdf(v) { this.shell.oeffne('acrobat', { rechnung: +v }); }
@@ -60,10 +65,14 @@ export default class BankOS extends App {
   // ---------- Kunden
   kunden() {
     const d = this.d; const liste = d.kunden || [];
-    const l = `<div class="bo-card" style="padding:0"><div style="display:flex;gap:6px;padding:10px"><b style="flex:1;font-size:14.5px;color:#0b2447">Kunden <span class="bo-mu" style="font-weight:400">${liste.length}</span></b><button class="bo-btn pri" data-a="kundeNeu">Neuer Kunde</button></div>
-      <div style="max-height:calc(100vh - 260px);overflow:auto"><table class="bo-t"><tr><th>Name</th><th>Kd.-Nr.</th><th class="r">Saldo</th></tr>${liste.map(k => `<tr class="k ${this.id === k.id ? 'on' : ''}" data-a="kunde" data-v="${k.id}"><td>${esc(k.name)}${k.firma ? ' <span class="bo-tag n">Firma</span>' : ''}${!k.legit ? ' <span class="bo-tag r" title="Legitimation fehlt">GwG</span>' : ''}${k.gekuendigt ? ' <span class="bo-tag r">gekündigt</span>' : ''}<div class="bo-mu" style="font-size:11.5px">${esc(k.ort)}</div></td><td class="bo-mono">${k.nr}</td><td class="r">${eur(k.saldo)}</td></tr>`).join('')}</table></div></div>`;
-    const m = this.neu ? this.kundeForm() : d.kunde ? this.kundeDetail(d.kunde) : '<div class="bo-card bo-mu">Kunde auswählen oder neu anlegen.</div>';
-    return `<div class="bo-split"><div class="l">${l}</div><div class="m">${m}</div></div>`;
+    if (this.wiz) return this.wizard();
+    if (this.neu) return `<div class="bo-split"><div class="l">${this.kundenListe(liste)}</div><div class="m">${this.kundeForm()}</div></div>`;
+    if (d.kunde && !d.kunde.fehler && this.id) return this.kundeDetail(d.kunde);
+    return this.kundenListe(liste, true);
+  }
+  kundenListe(liste, voll) {
+    return `<div class="bo-card" style="padding:0"><div style="display:flex;gap:6px;padding:10px;align-items:center"><b style="flex:1;font-size:14.5px;color:#0b2447">Kunden <span class="bo-mu" style="font-weight:400">${liste.length}</span></b>${this.d.besuch && !this.d.besuch.stamm ? `<button class="bo-btn pri" data-a="kundeNeu">Neukunde am Platz: Kontoeröffnung starten</button>` : ''}</div>
+      <div style="max-height:calc(100vh - 230px);overflow:auto"><table class="bo-t"><tr><th>Name</th><th>Kd.-Nr.</th>${voll ? '<th>Ort</th><th>Kunde seit</th><th class="r">Konten</th><th class="r">Kredite</th>' : ''}<th class="r">Saldo</th></tr>${liste.map(k => `<tr class="k ${this.id === k.id ? 'on' : ''}" data-a="kunde" data-v="${k.id}"><td>${esc(k.name)}${k.firma ? ' <span class="bo-tag n">Firma</span>' : ''}${!k.legit ? ' <span class="bo-tag r" title="Legitimation fehlt">GwG</span>' : ''}${k.gekuendigt ? ' <span class="bo-tag r">gekündigt</span>' : ''}${voll ? '' : `<div class="bo-mu" style="font-size:11.5px">${esc(k.ort)}</div>`}</td><td class="bo-mono">${k.nr}</td>${voll ? `<td>${esc(k.ort)}</td><td>${k.seit}</td><td class="r">${k.konten}</td><td class="r">${k.kredite}</td>` : ''}<td class="r">${eur(k.saldo)}</td></tr>`).join('') || `<tr><td colspan="7" class="bo-mu">Noch keine Kunden.</td></tr>`}</table></div></div>`;
   }
   async a_kuendDlg() {
     const r = await this.shell.dialog({ titel: 'Geschäftsbeziehung kündigen', html: `<p>Kündigt alle Konten und Karten (Nr. 19 AGB-Banken). Guthaben geht zum Stichtag an das Konto bei der bisherigen Bank. Die Daten bleiben wegen der Aufbewahrungsfristen gespeichert, der Kunde verschwindet aber aus der Kundenliste (über die Suche weiter auffindbar).</p>
@@ -72,8 +81,8 @@ export default class BankOS extends App {
       <label style="display:block;margin-top:8px">Grund (bei fristlos Pflicht, steht im Kündigungsschreiben)</label><textarea name="grund" rows="3" style="width:100%"></textarea>`, breite: 560, knoepfe: [['Kündigen', 'pri'], ['Abbrechen']] });
     if (!r || r.knopf !== 0) return; const x = await this.aktion('kunde_kuendigen', { bid: this.id, art: r.werte.art, grund: r.werte.grund }); if (x && x.ok) this.shell.hinweis(`Gekündigt zum ${x.wirksam}. Kündigungsschreiben liegt in der Kundenakte.`); this.aktualisieren();
   }
-  a_kunde(v) { this.id = +v; this.neu = false; this.msg = null; this.aktualisieren(); }
-  a_kundeNeu() { this.neu = true; this.id = null; this.msg = null; this.aktualisieren(); }
+  a_kunde(v) { this.id = +v; this.neu = false; this.wiz = null; this.msg = null; this.aktualisieren(); }
+  a_kundeNeu() { this.neu = true; this.id = null; this.wiz = null; this.msg = null; this.aktualisieren(); }
   kundeForm() {
     const b = this.d.besuch; const firma = b && b.firma; const bd = this.besuchDetail;
     if (!b) return '<div class="bo-card"><h3>Neuer Kunde</h3><div class="bo-hint">Kunden werden am Beratungsplatz angelegt: Bitte zuerst den Kunden ansprechen und den Ausweis vorlegen lassen.</div></div>';
@@ -90,17 +99,197 @@ export default class BankOS extends App {
     if (!r.fehler) { this.neu = false; this.id = this.d.besuch ? this.d.besuch.bid : null; this.aktualisieren(); }
   }
   kundeDetail(k) {
-    const s = k.stamm || {}; const prod = { giro: 'MKB Girokonto', tagesgeld: 'MKB Tagesgeld', festgeld12: 'Festgeld 12 Monate', festgeld36: 'Festgeld 36 Monate' };
-    const konten = k.konten.map(x => `<tr class="k ${this.sel === x.id ? 'on' : ''}" data-a="konto" data-v="${x.id}"><td class="bo-mono">${x.nr}<div class="bo-mu" style="font-size:11px">${x.iban}</div></td><td>${esc(x.name)}${x.karteGesperrt ? ' <span class="bo-tag r">Karte gesperrt</span>' : ''}${(x.sperrenListe || []).map(s => ` <span class="bo-tag r" title="${esc(s.name)} · ${esc(s.az)}">${esc(s.name.split(' (')[0])}</span>`).join('')}${x.pkonto ? ' <span class="bo-tag o">P-Konto</span>' : ''}</td><td>${zp(x.zins)}${x.produkt === 'giro' ? ` · ${eur(x.gebuehr)}/M · Dispo ${eur(x.dispo, 0)}` : ''}</td><td class="r"><b>${eur(x.saldo)}</b></td><td>${tag(x.status)}</td></tr>`).join('');
-    const sel = k.konten.find(x => x.id === this.sel);
-    return `<div class="bo-card"><h3>${esc(k.anzeige)} <small>Kunde ${s.nr || '–'} · seit ${s.seit || ''}</small><span class="r">${k.beziehung ? `<span class="bo-tag r">${k.beziehung.status === 'beendet' ? 'Geschäftsbeziehung beendet' : (k.beziehung.art === 'fristlos' ? 'fristlos gekündigt' : 'gekündigt') + ' zum ' + esc(k.beziehung.wirksam)}</span> ${k.beziehung.sperre ? '<span class="bo-tag r">Sperrvermerk: keine Neuaufnahme</span> ' : ''}` : `<button class="bo-btn rot" style="padding:2px 8px;font-size:11.5px" data-a="kuendDlg">Geschäftsbeziehung kündigen …</button> `}${k.verstorben ? `<span class="bo-tag r">† verstorben ${esc(k.verstorben)}</span> ` : ''}${s.legitimiert ? '<span class="bo-tag g">legitimiert</span>' : '<span class="bo-tag r">Legitimation fehlt</span>'}</span></h3>
-      <div class="bo-g3" style="font-size:12.5px"><div><b>Anschrift</b><br>${esc(s.strasse || '')}<br>${esc((s.plz || '') + ' ' + (s.ort || ''))}</div><div><b>Geboren</b><br>${esc(s.geb || '')}<br><b>Ausweis</b> ${esc(s.ausweis || '–')}</div><div><b>Kontakt</b><br>${esc(s.tel || '–')}<br>${esc(s.mail || '–')}${s.firma ? `<br><b>Register</b> ${esc(s.register)} · WB ${esc(s.wb)}` : ''}</div></div></div>
-      <div class="bo-card"><h3>Konten</h3><table class="bo-t"><tr><th>Konto</th><th>Produkt</th><th>Kondition</th><th class="r">Saldo</th><th></th></tr>${konten || '<tr><td colspan="5" class="bo-mu">Noch keine Konten.</td></tr>'}</table>
-        <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><b style="font-size:12.5px">Neues Konto:</b><select data-k="kp">${Object.entries(prod).map(([a, t]) => `<option value="${a}">${t}</option>`).join('')}</select><input data-k="kz" placeholder="Zins % (leer = Standard)" style="width:150px"><input data-k="kg" placeholder="Entgelt €/Monat" style="width:120px"><input data-k="kd" placeholder="Dispo €" style="width:90px"><button class="bo-btn pri" data-a="kontoNeu">Eröffnen</button></div></div>
-      <div class="bo-g2"><div class="bo-card"><h3>Kredite & Anträge</h3>${k.kredite.map(x => `<div style="font-size:12.5px;padding:3px 0">${x.nr} · ${esc(x.artName)} · Rest ${eur(x.rest)} ${tag(x.status)}</div>`).join('')}${k.antraege.map(a => `<div class="bo-auf" data-a="antrag" data-v="${a.id}"><span class="d"></span>${a.nr} · ${eur(a.betrag, 0)} ${tag(a.status)}</div>`).join('') || '<div class="bo-mu">Keine.</div>'}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"><select data-k="ka_${k.id}">${[['raten', 'Privatkredit'], ['baufi', 'Baufinanzierung'], ['firma', 'Firmenkredit'], ['kontokorrent', 'Kontokorrent']].map(([w, t]) => `<option value="${w}" ${k.wunschArt === w ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-k="kb" placeholder="Betrag €" style="width:100px"><input data-k="kl" placeholder="Laufzeit Mon." style="width:100px"><input data-k="kzw" placeholder="Zweck" style="width:150px"><button class="bo-btn pri" data-a="antragNeu">Kreditantrag anlegen</button></div></div>
-      <div class="bo-card"><h3>Belege <small>${k.belege.length}</small></h3>${k.belege.map(x => `<div class="bo-beleg" data-a="beleg" data-v="${x.id}"><span class="pdf">PDF</span>${esc(x.titel)}<span class="bo-mu" style="margin-left:auto">${x.datum}</span></div>`).join('') || '<div class="bo-mu">Keine Belege.</div>'}</div></div>`;
+    const s = k.stamm || {}; const pr = k.profil || {}; const firma = k.typ === 'firma';
+    const ini = (k.anzeige.split(', ').reverse().join(' ').split(' ').filter(Boolean).map(x => x[0]).slice(0, 2).join('') || '?').toUpperCase();
+    const kurz = t => t ? esc(t.length > 90 ? t.slice(0, 88) + '…' : t) : '<span class="bo-mu">–</span>';
+    const fehlt = '<span class="ka-fehlt">fehlt – im Gespräch erfragen</span>';
+    const tags = [s.legitimiert ? '<span class="ka-st g">legitimiert</span>' : '<span class="ka-st r">Legitimation fehlt</span>', `<span class="ka-st n">${firma ? 'Firmenkunde' : 'Privatkunde'}</span>`, k.konten.some(x => x.produkt === 'giro' && x.status === 'aktiv') ? '<span class="ka-st n">Girokonto</span>' : '', k.beziehung ? `<span class="ka-st r">${k.beziehung.status === 'beendet' ? 'Beziehung beendet' : 'gekündigt zum ' + esc(k.beziehung.wirksam)}</span>` : '', k.beziehung && k.beziehung.sperre ? '<span class="ka-st r">Sperrvermerk</span>' : '', k.verstorben ? `<span class="ka-st r">† ${esc(k.verstorben)}</span>` : ''].join('');
+    const kls = x => x.produkt === 'giro' ? 'giro' : 'fest';
+    const kachel = x => `<div class="mk-k ${kls(x)} ${x.status !== 'aktiv' ? 'aus' : ''}" data-a="konto" data-v="${x.id}" title="Online-Banking-Ansicht öffnen"><small>${esc(x.name)} · ${x.nr}</small><b>${eur(x.saldo)}</b><span>${esc(x.iban)}</span><em>${x.produkt === 'giro' ? `Dispo ${eur(x.dispo, 0)} · ${eur(x.gebuehr)}/Monat` : `${zp(x.zins)} p. a.${x.faelligText ? ' · fällig ' + x.faelligText : ''}`}${x.status !== 'aktiv' ? ' · ' + (ST[x.status] || [x.status])[0] : ''}${(x.sperrenListe || []).length ? ' · gesperrt' : ''}${x.pkonto ? ' · P-Konto' : ''}</em></div>`;
+    const kKredit = x => `<div class="mk-k kred" data-a="kreditBestand" data-v="${x.id}"><small>${esc(x.artName || x.art)} ${x.nr}</small><b>−${eur(x.rest)}</b><span>Rate ${eur(x.rate)} · ${zp(x.zins)}</span><em>${x.rueckstand ? `${x.rueckstand} Rate(n) Rückstand` : (ST[x.status] || [x.status])[0]}</em></div>`;
+    const kacheln = k.konten.filter(x => x.status === 'aktiv' || x.saldo).map(kachel).join('') + k.kredite.filter(x => ['laufend', 'rueckstand', 'zugesagt', 'gekuendigt'].includes(x.status)).map(kKredit).join('') + (k.beziehung ? '' : `<div class="mk-k neu" data-a="vorgang" data-v="konto">＋<span>Konto oder Karte eröffnen</span></div>`);
+    const karten = k.konten.flatMap(x => (x.karten || []).filter(c => !['gesperrt', 'abgelehnt', 'ersetzt'].includes(c.status)).map(c => ({ ...c, konto: x.id })));
+    const giro = k.konten.find(x => x.produkt === 'giro' && x.status === 'aktiv');
+    const ums = giro ? giro.umsaetze.slice(0, 6) : [];
+    const hw = (k.hinweise || []).map(h => `<div class="${h.w ? 'hw-w' : ''}">${h.w ? '⚠' : 'ⓘ'} ${esc(h.text)}</div>`).join('') || '<div class="bo-mu" style="background:none">Keine Hinweise.</div>';
+    const hist = (k.historie || []).map(h => `<div ${h.mail ? `data-a="mailOeffnen" data-v="${h.mail}" class="kl"` : h.antrag ? `data-a="antrag" data-v="${h.antrag}" class="kl"` : ''}><b>${h.datum} ${h.uhr} · ${esc(h.art)}</b>${esc(h.text)}</div>`).join('') || '<div class="bo-mu">Noch keine Kontakte.</div>';
+    const vg = (k.vorgaenge || []).map(v => `<div class="ka-ul" ${v.antrag ? `data-a="antrag" data-v="${v.antrag}"` : v.konto ? `data-a="konto" data-v="${v.konto}"` : ''}><span class="ka-ul-n"><b>${esc(v.titel)}</b> ${esc(v.text)}</span><span class="ka-st ${v.st}">${esc(v.stText)}</span></div>`).join('') || '<div class="bo-mu">Keine offenen Vorgänge.</div>';
+    const lg = k.legit;
+    return `<div class="ka">
+      <div class="ka-bar"><span class="bo-btn" data-a="kundenListe">‹ Kunden</span>${k.beziehung ? '' : '<button class="bo-btn pri" data-a="vorgangMenu">＋ Neuer Vorgang ▾</button>'}<button class="bo-btn" data-a="mailAn" ${s.mail ? '' : 'title="Keine E-Mail hinterlegt"'}>✉ Mail an Kunde</button><button class="bo-btn" data-a="anrufen" ${s.tel ? '' : 'title="Keine Telefonnummer hinterlegt"'}>☎ Anrufen</button><button class="bo-btn" data-a="kontaktDlg">Kontaktdaten ändern</button>${k.besuch ? '<span class="bo-tag b" style="align-self:center">sitzt gerade am Beratungsplatz</span>' : ''}${k.beziehung ? '' : '<button class="bo-btn rot" style="margin-left:auto" data-a="kuendDlg">Geschäftsbeziehung kündigen …</button>'}</div>
+      <div class="ka-g kd">
+       <div class="ka-links">
+        <div class="bo-card"><div style="display:flex;gap:10px;align-items:center"><div class="mk-av">${esc(ini)}</div><div><div class="ka-tit" style="font-size:16px">${esc(firma ? (s.firma || k.anzeige) : k.anzeige.split(', ').reverse().join(' '))}</div><div class="bo-mu">Kd.-Nr. ${s.nr || '–'} · seit ${s.seit || ''}</div></div></div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">${tags}</div></div>
+        <div class="bo-card"><h3>Stammdaten</h3><table class="ka-t">
+         <tr><td class="bo-mu">Anschrift</td><td>${esc(s.strasse || '')}<br>${esc((s.plz || '') + ' ' + (s.ort || ''))}</td></tr>
+         ${firma ? `<tr><td class="bo-mu">Register</td><td>${esc(s.register || '–')}</td></tr><tr><td class="bo-mu">Inhaber/GF</td><td>${esc(s.vorname + ' ' + s.name)}</td></tr><tr><td class="bo-mu">Wirtsch. Ber.</td><td>${esc(s.wb || '–')}</td></tr>` : `<tr><td class="bo-mu">Geboren</td><td>${esc(s.geb || '')}${k.alter ? ` (${k.alter})` : ''}</td></tr>`}
+         <tr><td class="bo-mu">Beruf</td><td>${s.beruf ? esc(s.beruf) : kurz(pr.beruf)}</td></tr>
+         ${firma ? '' : `<tr><td class="bo-mu">Netto</td><td>${kurz(pr.netto)}</td></tr><tr><td class="bo-mu">Haushalt</td><td>${kurz(pr.familie)}</td></tr><tr><td class="bo-mu">Wohnen</td><td>${kurz(pr.wohnen)}</td></tr>`}
+         <tr><td class="bo-mu">Telefon</td><td>${s.tel ? esc(s.tel) : fehlt}</td></tr><tr><td class="bo-mu">E-Mail</td><td style="word-break:break-all">${s.mail ? esc(s.mail) : fehlt}</td></tr></table>
+         <div class="bo-mu" style="font-size:11px;margin-top:6px">Netto, Haushalt usw. stammen aus Gesprächen (Selbstauskunft).</div></div>
+        <div class="bo-card"><h3>Legitimation</h3>${lg ? `<div style="display:flex;gap:10px;cursor:pointer" data-a="beleg" data-v="${lg.beleg}"><div class="mk-pa"><div></div></div><div style="font-size:12px">Personalausweis<br><b class="bo-mono">${esc(lg.nr || '')}</b><br>gültig bis ${esc(lg.gueltig || '')}<br>${lg.abgelaufen ? '<span class="ka-st r">abgelaufen</span>' : `<span class="ka-st g">geprüft ${lg.datum.slice(0, 6)}</span>`}</div></div>` : '<div class="ka-fehlt">Kein Ausweis vorgelegt.</div>'}</div>
+       </div>
+       <div class="ka-mitte">
+        <div class="mk-kacheln">${kacheln}</div>
+        <div class="ka-drei" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+         <div class="bo-card"><h3>Offene Vorgänge</h3>${vg}</div>
+         <div class="bo-card"><h3>Karten</h3>${karten.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${karten.map(c => `<div class="mk-mini ${c.art === 'visa' ? 'visa' : 'giro'}" data-a="konto" data-v="${c.konto}" title="${esc(c.stufeName)} · ${esc(c.status)}">${c.art === 'visa' ? 'VISA' : 'girocard'}<br>·· ${esc(String(c.nr || '').slice(-4))}<br><small style="font-weight:400">${esc(c.status)}</small></div>`).join('')}</div>` : `<div class="bo-mu">Keine Karten.</div>`}</div>
+        </div>
+        ${giro ? `<div class="bo-card"><div class="ka-h"><h3>Letzte Umsätze Girokonto</h3><span class="ka-link" style="margin-left:auto;border:0" data-a="konto" data-v="${giro.id}">Online-Banking-Ansicht öffnen ›</span></div><table class="ka-t" style="margin-top:6px">${ums.map(u => `<tr><td>${u.datum.slice(0, 6)}</td><td>${esc(u.text)}</td><td class="r ${u.betrag > 0 ? 'bo-gr' : ''}">${eur(u.betrag)}</td></tr>`).join('') || '<tr><td class="bo-mu">Noch keine Umsätze.</td></tr>'}</table></div>` : ''}
+        <div class="ka-drei" style="grid-template-columns:1fr 1fr">
+         <div class="bo-card"><h3>Kredite & Anträge</h3>${k.kredite.map(x => `<div class="ka-ul" data-a="kreditBestand" data-v="${x.id}"><span class="ka-ul-n"><b>${x.nr}</b> ${esc(x.artName || '')} · Rest ${eur(x.rest)}</span>${tag(x.status)}</div>`).join('')}${k.antraege.map(a => `<div class="ka-ul" data-a="antrag" data-v="${a.id}"><span class="ka-ul-n"><b>${a.nr}</b> Antrag ${eur(a.betrag, 0)}</span>${tag(a.status)}</div>`).join('') || (k.kredite.length ? '' : '<div class="bo-mu">Keine.</div>')}</div>
+         <div class="bo-card"><h3>Dokumente <small>${k.belege.length}</small></h3><div style="max-height:190px;overflow:auto">${k.belege.slice().reverse().map(x => `<div class="bo-beleg" data-a="beleg" data-v="${x.id}"><span class="pdf">PDF</span>${esc(x.titel)}<span class="bo-mu" style="margin-left:auto">${x.datum}</span></div>`).join('') || '<div class="bo-mu">Keine Dokumente.</div>'}</div></div>
+        </div>
+       </div>
+       <div class="ka-rechts">
+        <div class="bo-card mk-hw"><h3>Hinweise</h3>${hw}</div>
+        <div class="bo-card"><h3>Kontakthistorie</h3><div class="ka-tl" style="max-height:calc(100vh - 470px);min-height:160px;overflow:auto" data-s="khist">${hist}</div>
+         <textarea data-k="knotiz" rows="2" placeholder="Notiz zum Kunden …" style="width:100%;margin-top:8px;box-sizing:border-box"></textarea><button class="bo-btn" style="margin-top:4px" data-a="notiz">Notiz speichern</button></div>
+       </div>
+      </div></div>`;
   }
+  a_kundenListe() { this.id = null; this.neu = false; this.msg = null; this.aktualisieren(); }
+  a_kreditBestand(v) { this.b = 'bestand'; this.sel = +v; this.id = null; this.aktualisieren(); }
+  a_mailOeffnen(v) { this.shell.oeffne('outlook', { mail: +v }); }
+  a_mailAn() { const k = this.d.kunde; if (!k.stamm.mail) return this.shell.hinweis('Für diesen Kunden ist keine E-Mail-Adresse hinterlegt. Im nächsten Gespräch erfragen oder über „Kontaktdaten ändern“ eintragen.'); this.shell.oeffne('outlook', { neu: { an: 'b:' + k.id, betreff: '' } }); }
+  async a_anrufen() { const k = this.d.kunde; if (!k.stamm.tel) return this.shell.hinweis('Für diesen Kunden ist keine Telefonnummer hinterlegt.'); const r = await this.aktion('anruf_starten', { an: 'b:' + k.id }); if (r && r.anruf) this.shell.oeffne('anruf'); }
+  async a_kontaktDlg() {
+    const s = this.d.kunde.stamm;
+    const r = await this.shell.dialog({ titel: 'Kontaktdaten ändern', breite: 420, html: `<label>Telefon</label><input name="tel" value="${esc(s.tel || '')}" style="width:100%"><label style="display:block;margin-top:8px">E-Mail</label><input name="mail" value="${esc(s.mail || '')}" style="width:100%"><p class="bo-mu" style="font-size:12px">Nur übernehmen, was der Kunde selbst angegeben hat. Eine falsche Adresse führt zu Unzustellbar-Meldungen.</p>`, knoepfe: [['Speichern', 'pri'], ['Abbrechen']] });
+    if (r && r.knopf === 0) await this.tu('kunde_kontakt', { bid: this.id, tel: r.werte.tel, mail: r.werte.mail }, 'Kontaktdaten gespeichert.');
+  }
+  async a_notiz() { const t = this.wert('knotiz'); if (!t.trim()) return; const x = $('[data-k="knotiz"]', this.el); if (x) x.value = ''; await this.tu('kunde_notiz', { bid: this.id, text: t }); }
+  async a_vorgangMenu() {
+    const k = this.d.kunde; const am = k.besuch;
+    const r = await this.shell.dialog({ titel: 'Neuer Vorgang', breite: 460, html: `<label style="display:block;margin:6px 0"><input type="radio" name="v" value="konto" checked> Konto oder Karte eröffnen${am ? '' : ' <span class="bo-mu">(Karten/Kontowechsel nur am Beratungsplatz)</span>'}</label><label style="display:block;margin:6px 0"><input type="radio" name="v" value="kredit"> Kreditantrag anlegen</label>`, knoepfe: [['Weiter', 'pri'], ['Abbrechen']] });
+    if (r && r.knopf === 0) this.a_vorgang(r.werte.v);
+  }
+  async a_vorgang(v) {
+    const k = this.d.kunde;
+    if (v === 'konto') { this.wiz = { bid: k.id, schritt: 2, bestand: true }; this.msg = null; return this.aktualisieren(); }
+    const r = await this.shell.dialog({ titel: 'Kreditantrag anlegen', breite: 460, html: `<label>Kreditart</label><select name="art" style="width:100%">${[['raten', 'Privatkredit'], ['baufi', 'Baufinanzierung'], ['firma', 'Firmenkredit'], ['kontokorrent', 'Kontokorrent']].map(([w, t]) => `<option value="${w}" ${k.wunschArt === w ? 'selected' : ''}>${t}</option>`).join('')}</select><label style="display:block;margin-top:8px">Betrag (€)</label><input name="betrag" style="width:100%"><label style="display:block;margin-top:8px">Laufzeit (Monate)</label><input name="lz" style="width:100%"><label style="display:block;margin-top:8px">Verwendungszweck</label><input name="zweck" style="width:100%">`, knoepfe: [['Anlegen', 'pri'], ['Abbrechen']] });
+    if (!r || r.knopf !== 0) return;
+    const x = await this.tu('antrag_neu', { bid: k.id, art: r.werte.art, betrag: r.werte.betrag, lz: r.werte.lz || 0, zweck: r.werte.zweck }, x => `Kreditantrag ${x.nr} angelegt.`); if (!x.fehler) this.a_antrag(x.id);
+  }
+  // ---------- Kontoeröffnung als Vorgang (5 Schritte) mit Ausweisleser und Gespräch daneben
+  wizard() {
+    const w = this.wiz; const k = this.d.kunde; if (!k || k.fehler) { this.wiz = null; return this.kundenListe(this.d.kunden || [], true); }
+    const s = k.stamm; const firma = k.typ === 'firma'; const a = this.fd && this.fd.aktuell && this.fd.aktuell.bid === w.bid ? this.fd.aktuell : null;
+    const giro = k.konten.find(x => x.produkt === 'giro' && x.status === 'aktiv');
+    const fertig = { 1: !!s, 2: k.konten.some(x => x.status === 'aktiv'), 3: !!(giro && (giro.karten || []).length), 4: !!(giro && giro.zv && giro.zv.wechsel), 5: !!w.unterschrieben };
+    const NAMEN = ['Legitimation', 'Produkt & Konditionen', 'Karten & Zusatz', 'Kontowechsel', 'Unterschrift'];
+    const steps = NAMEN.map((n, i) => `<div class="${w.schritt === i + 1 ? 'on' : fertig[i + 1] ? 'ok' : ''}" data-a="wSchritt" data-v="${i + 1}">${fertig[i + 1] && w.schritt !== i + 1 ? '✓ ' : ''}${i + 1} ${n}</div>`).join('');
+    const name = s ? (firma ? s.firma : `${s.vorname} ${s.name}`) : a ? a.person : 'Kunde am Beratungsplatz';
+    const karte = [, () => this.wSchritt1(k, a), () => this.wSchritt2(k), () => this.wSchritt3(k, giro, a), () => this.wSchritt4(k, giro, a), () => this.wSchritt5(k, giro, fertig)][w.schritt]();
+    return `<div class="ka">
+      <div class="ka-bar"><span class="bo-btn" data-a="wZu">‹ ${s ? 'Kundenakte' : 'Kunden'}</span><b style="align-self:center;margin-left:6px;color:#002B5C">Neuer Vorgang: Kontoeröffnung · ${esc(name)}</b>${a ? `<span class="ka-pill" style="margin-left:auto">● ${a.g === 'w' ? 'Kundin sitzt' : 'Kunde sitzt'} am Beratungsplatz</span>` : '<span class="bo-tag o" style="margin-left:auto;align-self:center">nicht am Platz</span>'}</div>
+      <div class="mk-steps">${steps}</div>
+      <div class="ka-g wz"><div class="ka-mitte">${karte}</div>
+       <div class="ka-rechts">${this.wGespraech(a, k)}
+        <div style="display:flex;gap:6px">${w.schritt > 1 ? `<button class="bo-btn" data-a="wSchritt" data-v="${w.schritt - 1}">‹ Zurück</button>` : ''}${w.schritt < 5 ? `<button class="bo-btn pri" style="flex:1" data-a="wSchritt" data-v="${w.schritt + 1}" ${w.schritt === 1 && !s ? 'disabled title="Erst Legitimation abschließen"' : ''}>Weiter zu Schritt ${w.schritt + 1} ›</button>` : ''}</div></div></div></div>`;
+  }
+  wGespraech(a, k) {
+    if (!a) return `<div class="bo-card"><h3>Gespräch</h3><div class="bo-mu">Die Person sitzt gerade nicht am Beratungsplatz. Karten und Kontowechsel muss sie selbst unterschreiben.</div></div>`;
+    const W = { anliegen: 'Anliegen', person: 'Ausweis', kontakt: 'Telefon / E-Mail', altkonto: 'Bisherige Bank / IBAN', beruf: 'Beruf' };
+    const wuensche = [];
+    if (a.fakten.anliegen) wuensche.push([a.fakten.anliegen.length > 70 ? a.fakten.anliegen.slice(0, 68) + '…' : a.fakten.anliegen, k.konten.some(x => x.status === 'aktiv') ? 'g' : 'n', k.konten.some(x => x.status === 'aktiv') ? '✓' : 'Schritt 2']);
+    const giro = k.konten.find(x => x.produkt === 'giro');
+    if (a.fakten.altkonto) wuensche.push(['Kontowechsel', giro && giro.zv && giro.zv.wechsel ? 'g' : 'n', giro && giro.zv && giro.zv.wechsel ? '✓' : 'Schritt 4']);
+    if (a.wunsch && a.wunsch.visa) wuensche.push(['Visa-Kreditkarte', a.visa ? 'g' : 'n', a.visa ? '✓' : 'Schritt 3']);
+    if (a.visaNein) wuensche.push(['Visa: zu teuer, abgelehnt', 'n', '–']);
+    return `<div class="bo-card"><h3>Gespräch</h3><div class="mk-chat" data-s="wchat" data-unten>${a.dialog.slice(-30).map(m => `<div class="${m.von === 'MIL' ? 'i' : 'k'}">${m.wartet && Date.now() - m.wartet < 60000 ? '<span class="bp-tippt"><i></i><i></i><i></i></span>' : esc(m.text)}</div>`).join('')}</div>
+      <div class="wz-chips">${Object.entries(W).map(([q, t]) => `<span class="${a.fakten[q] ? 'da' : ''}" data-a="wFrage" data-v="${q}">${t}</span>`).join('')}</div>
+      <input data-k="wsag" placeholder="Sagen … (Enter)" style="width:100%;margin-top:6px;box-sizing:border-box"></div>
+      ${wuensche.length ? `<div class="bo-card"><h3>Wünsche ${a.g === 'w' ? 'der Kundin' : 'des Kunden'}</h3>${wuensche.map(([t, c, x]) => `<div class="ka-ul"><span class="ka-ul-n" style="cursor:default;text-decoration:none;color:inherit">${esc(t)}</span><span class="ka-st ${c}">${x}</span></div>`).join('')}</div>` : ''}`;
+  }
+  wSchritt1(k, a) {
+    const s = k.stamm; const lg = k.legit; const firma = k.typ === 'firma'; const p = 'w' + k.id + '_';
+    if (s) return `<div class="bo-card"><h3>1 · Legitimation <span class="ka-st g" style="float:right">abgeschlossen</span></h3><table class="ka-t"><tr><td class="bo-mu">Kunde</td><td>${esc(firma ? s.firma : s.vorname + ' ' + s.name)} · Kd.-Nr. ${s.nr}</td></tr><tr><td class="bo-mu">Anschrift</td><td>${esc(s.strasse)}, ${esc(s.plz + ' ' + s.ort)}</td></tr><tr><td class="bo-mu">Kontakt</td><td>${esc(s.tel || '–')} · ${esc(s.mail || '–')}</td></tr><tr><td class="bo-mu">Status</td><td>${s.legitimiert ? '<span class="ka-st g">legitimiert</span>' : '<span class="ka-st r">Legitimation fehlt</span>'}</td></tr></table></div>`;
+    if (!lg) return `<div class="bo-card"><h3>1 · Legitimation</h3><div class="mk-scan" style="align-items:flex-start;flex-direction:row;gap:14px"><div class="mk-pa big" style="opacity:.35"><div></div></div><div style="font-size:13px"><b>Ausweisleser bereit.</b><br>Noch kein Ausweis aufgelegt. Bitte den Ausweis verlangen (rechts „Ausweis“ oder selbst fragen).<br><br><span class="bo-mu">Ohne gültigen Ausweis keine Kontoeröffnung (§ 11 GwG).</span></div></div></div>`;
+    const ai = lg.inhalt || {}; const [plzOrt = '', strA = ''] = String(ai.adresse || '').split('\n'); const plzA = plzOrt.split(' ')[0]; const ortA = plzOrt.slice(plzA.length + 1);
+    const tc = t => String(t || '').toLowerCase().replace(/(^|[\s-])(\S)/g, (m, x, y) => x + y.toUpperCase()).replace(/strasse\b/g, 'straße').replace(/Strasse\b/g, 'Straße');
+    const vorbel = { name: tc(ai.name), vorname: tc(ai.vorname), geb: ai.geb, ausweis: ai.nr, strasse: tc(strA), plz: plzA, ort: tc(ortA) };
+    const kf = a && a.fakten.kontakt; const telF = kf && (kf.match(/0[\d ]{6,}\d/) || [])[0]; const mailF = kf && (kf.match(/[^\s,]+@[^\s,]+\.[a-z]{2,}/i) || [])[0];
+    const pf = a && a.fakten.person;
+    const zeile = (f, t, ausw) => { const v = this.wert(p + f); const cur = v !== '' ? v : vorbel[f] || ''; const gleich = String(cur).trim().toLowerCase().replace(/ß/g, 'ss') === String(ausw || '').trim().toLowerCase().replace(/ß/g, 'ss'); return `<tr><td>${t}</td><td class="bo-mono">${esc(ausw || '')}</td><td><input data-k="${p + f}" value="${esc(vorbel[f] || '')}" style="width:100%"></td><td>${gleich ? '<span class="ka-st g">✓</span>' : '<span class="ka-st o">abweichend</span>'}</td></tr>`; };
+    const abgelaufen = lg.abgelaufen;
+    return `<div class="bo-card"><h3>1 · Legitimation <small>Ausweisleser · Daten werden aus dem Chip übernommen</small></h3>
+      <div style="display:flex;gap:14px;align-items:flex-start"><div class="mk-scan" data-a="beleg" data-v="${lg.beleg}" style="cursor:pointer"><div class="mk-pa big"><div></div></div><small>Personalausweis · Scan ansehen</small>${abgelaufen ? '<span class="ka-st r">ABGELAUFEN</span>' : `<span class="ka-st g">gültig bis ${esc(ai.gueltig || '')}</span>`}</div>
+      <table class="ka-t wz-t" style="flex:1"><tr><th>Feld</th><th>Ausweis (Chip)</th><th>Erfasst</th><th></th></tr>
+       ${zeile('name', 'Name', vorbel.name)}${zeile('vorname', 'Vorname', vorbel.vorname)}${zeile('geb', 'Geburtsdatum', vorbel.geb)}${zeile('ausweis', 'Ausweisnummer', vorbel.ausweis)}${zeile('strasse', 'Straße', vorbel.strasse)}${zeile('plz', 'PLZ', vorbel.plz)}${zeile('ort', 'Ort', vorbel.ort)}</table></div>
+      ${pf ? `<div class="bo-hint" style="margin-top:8px">Im Gespräch gesagt: „${esc(pf)}“</div>` : `<div class="bo-mu" style="margin-top:8px;font-size:12px">Tipp: Die Anschrift im Ausweis kann veraltet sein – nach der aktuellen Adresse fragen.</div>`}
+      ${abgelaufen ? '<div class="bo-err" style="margin-top:8px">Der Ausweis ist abgelaufen. Eine Legitimation damit ist nicht zulässig.</div>' : ''}</div>
+      <div class="bo-card"><h3>Weitere Angaben <small>${firma ? 'Firma' : 'Selbstauskunft'}</small></h3><div class="ka-vf" style="grid-template-columns:170px 1fr">
+       ${firma ? `<label>Firma (laut Register)</label><input data-k="${p}firma"><label>Registernummer</label><input data-k="${p}register" placeholder="z. B. HRB 12345"><label>Wirtschaftlich Berechtigte/r</label><input data-k="${p}wb">` : ''}
+       <label>Telefon</label><div style="display:flex;gap:6px"><input data-k="${p}tel" style="flex:1" placeholder="${kf ? '' : 'noch nicht erfragt'}">${telF ? `<span class="ka-link" data-a="wUebernehmen" data-v="tel|${esc(telF)}">aus Gespräch</span>` : ''}</div>
+       <label>E-Mail</label><div style="display:flex;gap:6px"><input data-k="${p}mail" style="flex:1" placeholder="${kf ? '' : 'noch nicht erfragt'}">${mailF ? `<span class="ka-link" data-a="wUebernehmen" data-v="mail|${esc(mailF)}">aus Gespräch</span>` : ''}</div>
+       ${firma ? '' : `<label>Beruf</label><input data-k="${p}beruf">`}
+       <label>PEP-Abfrage</label><label style="color:#1a2433;font-size:12.5px"><input type="checkbox" data-k="${p}pep"> Keine politisch exponierte Person (Selbstauskunft)</label></div>
+      <div style="margin-top:10px"><button class="bo-btn pri" data-a="wLegit">Legitimation abschließen und Kunde anlegen</button></div></div>`;
+  }
+  a_wUebernehmen(v) { const [f, x] = v.split('|'); const el = $(`[data-k="w${this.wiz.bid}_${f}"]`, this.el); if (el) el.value = x; }
+  async a_wLegit() {
+    const p = 'w' + this.wiz.bid + '_'; const d = { bid: this.wiz.bid }; for (const x of ['firma', 'register', 'wb', 'name', 'vorname', 'geb', 'strasse', 'plz', 'ort', 'ausweis', 'tel', 'mail', 'beruf', 'pep']) d[x] = this.wert(p + x);
+    const r = await this.tu('kunde_anlegen', d, r => `Kunde angelegt: Kundennummer ${r.nr}.${r.hinweis ? ' ' + r.hinweis : ''}`); if (!r.fehler) { this.wiz.schritt = 2; this.render(); }
+  }
+  wSchritt2(k) {
+    const d = this.d; const pl = d.produktListe || []; const p = 'w' + k.id + '_'; const wahl = this.wiz.produkt || 'giro'; const pr = pl.find(x => x.id === wahl) || pl[0];
+    const offen = k.konten.filter(x => x.status === 'aktiv');
+    const giroKonk = (d.konkGiro || []).map(x => `${x.name.replace(' eG', '').replace('Kreissparkasse Köln', 'Sparkasse')} ${eur(x.gebuehr)}`).join(' · ');
+    return `<div class="bo-card"><h3>2 · Produkt und Konditionen</h3>
+      <div class="mk-prod">${pl.map(x => `<label class="${x.id === wahl ? 'on' : ''}" data-a="wProdukt" data-v="${x.id}"><b>${esc(x.name)}</b><span>${x.id === 'giro' ? `${eur(x.gebuehr)}/Monat · Dispo ${zp(x.dispo)}` : `${zp(x.zins)} p. a.${x.lz ? ` · ${x.lz} Monate fest` : ' · täglich verfügbar'}`}</span>${x.konk != null ? `<span class="bo-mu">bester Wettbewerber ${zp(x.konk)}</span>` : ''}</label>`).join('')}</div>
+      <div class="ka-vf" style="grid-template-columns:170px 1fr;margin-top:10px">${wahl === 'giro' ? `<label>Kontoführung €/Monat</label><input data-k="${p}g_${wahl}" value="${String(pr.gebuehr).replace('.', ',')}"><label>Dispokredit €</label><select data-k="${p}d"><option value="0">kein Dispo (erst nach Gehaltseingängen)</option><option value="500">500 €</option><option value="1000">1.000 €</option><option value="2000">2.000 €</option><option value="3000">3.000 €</option></select><label>Online-Banking</label><select data-k="${p}ob"><option>ja, mit MKB-App (pushTAN)</option><option>nein, nur Filiale</option></select>` : `<label>Zinssatz % p. a.</label><input data-k="${p}z_${wahl}" value="${String(pr.zins).replace('.', ',')}">`}</div>
+      ${wahl === 'giro' ? `<div class="bo-mu" style="font-size:12px;margin-top:4px">Filialumfeld: ${esc(giroKonk)}</div>` : `<div class="bo-mu" style="font-size:12px;margin-top:4px">Einzahlung per Überweisung vom Referenzkonto${k.konten.some(x => x.produkt === 'giro') ? ' oder vom MKB-Girokonto' : ''}.</div>`}
+      <div style="margin-top:10px"><button class="bo-btn pri" data-a="wKonto">${esc(pr.name)} eröffnen</button></div></div>
+      <div class="bo-card"><h3>Konten ${offen.length ? '' : '<small>noch keins</small>'}</h3>${offen.map(x => `<div class="ka-ul"><span class="ka-ul-n" data-a="konto" data-v="${x.id}"><b>${esc(x.name)}</b> ${x.nr} · ${esc(x.iban)}</span><span class="ka-st g">eröffnet</span></div>`).join('') || '<div class="bo-mu">Es wurde noch kein Konto eröffnet.</div>'}</div>`;
+  }
+  a_wProdukt(v) { this.wiz.produkt = v; this.render(); }
+  async a_wKonto() {
+    const k = this.d.kunde; const p = 'w' + k.id + '_'; const wahl = this.wiz.produkt || 'giro';
+    const r = await this.tu('konto_eroeffnen', { bid: k.id, produkt: wahl, zins: wahl === 'giro' ? '' : this.wert(p + 'z_' + wahl).replace(',', '.'), gebuehr: wahl === 'giro' ? this.wert(p + 'g_giro').replace(',', '.') : '', dispo: wahl === 'giro' ? this.wert(p + 'd') : 0 }, r => `Konto ${r.nr} eröffnet (IBAN ${r.iban}).`);
+    if (!r.fehler && wahl === 'giro' && k.typ !== 'firma') { this.wiz.schritt = 3; this.render(); }
+  }
+  wSchritt3(k, giro, a) {
+    if (k.typ === 'firma') return '<div class="bo-card"><h3>3 · Karten und Zusatz</h3><div class="bo-mu">Firmenkarten bietet die MKB noch nicht an. Weiter mit Schritt 5.</div></div>';
+    if (!giro) return '<div class="bo-card"><h3>3 · Karten und Zusatz</h3><div class="bo-mu">Karten gibt es nur zum Girokonto. Erst in Schritt 2 ein Girokonto eröffnen.</div></div>';
+    const ks = giro.karten || []; const gc = ks.find(c => c.art === 'giro' && ['bestellt', 'aktiv'].includes(c.status)); const vi = ks.find(c => c.art === 'visa' && ['beantragt', 'bestellt', 'aktiv'].includes(c.status)); const p = 'w' + k.id + '_'; const V = this.d.visa || {};
+    return `<div class="bo-card"><h3>3 · Karten und Zusatz <small>Abrechnung über Girokonto ${giro.nr}</small></h3>
+      <div class="wz-karte"><div class="mk-mini giro">girocard<br><small style="font-weight:400">Debit · V PAY</small></div><div style="flex:1"><b>girocard</b><div class="bo-mu" style="font-size:12px">Herstellung über den Kartenservice, 4–6 Geschäftstage, PIN-Brief kommt getrennt.</div></div>${gc ? `<span class="ka-st g">${gc.status === 'aktiv' ? 'aktiv' : 'bestellt, kommt ca. ' + esc(gc.ankunftText || '')}</span>` : '<button class="bo-btn pri" data-a="wGiro">Bestellen</button>'}</div>
+      <div class="wz-karte"><div class="mk-mini visa">VISA<br><small style="font-weight:400">Kreditkarte</small></div><div style="flex:1"><b>MKB Visa über PAYONE</b><div class="bo-mu" style="font-size:12px">${Object.values(V).map(x => `${x.name}: ${x.gebuehr} €/Jahr, Rahmen ${x.min.toLocaleString('de-DE')}–${x.max.toLocaleString('de-DE')} €`).join('<br>')}<br>PAYONE prüft die SCHUFA, Entscheidung am nächsten Geschäftstag. Unterschrift am Platz nötig.</div>
+        ${vi ? '' : `<div style="display:flex;gap:6px;margin-top:6px"><select data-k="${p}vs">${Object.entries(V).map(([id, x]) => `<option value="${id}">${x.name}</option>`).join('')}</select><input data-k="${p}vl" placeholder="Rahmen €" style="width:110px"></div>`}</div>${vi ? `<span class="ka-st ${vi.status === 'beantragt' ? 'o' : 'g'}">${esc(vi.status)}</span>` : `<button class="bo-btn" data-a="wVisa" ${a ? '' : 'disabled'}>Beantragen</button>`}</div>
+      <div class="bo-mu" style="font-size:12px;margin-top:8px">Kontoauszüge kommen elektronisch ins Online-Banking (Postfach).</div></div>`;
+  }
+  async a_wGiro() { const k = this.d.kunde; const g = k.konten.find(x => x.produkt === 'giro' && x.status === 'aktiv'); await this.tu('karte_giro', { konto: g.id }, r => `girocard bestellt, kommt ca. am ${r.ankunft}. PIN-Brief folgt getrennt.`); }
+  async a_wVisa() { const k = this.d.kunde; const p = 'w' + k.id + '_'; const g = k.konten.find(x => x.produkt === 'giro' && x.status === 'aktiv'); await this.tu('karte_visa', { konto: g.id, stufe: this.wert(p + 'vs'), limit: this.wert(p + 'vl') }, 'Antrag an PAYONE übermittelt. Entscheidung am nächsten Geschäftstag.'); }
+  wSchritt4(k, giro, a) {
+    if (k.typ === 'firma') return '<div class="bo-card"><h3>4 · Kontowechselhilfe</h3><div class="bo-mu">Die Kontowechselhilfe nach § 20 ZKG gilt nur für Verbraucher. Firmen stellen ihre Zahlungen selbst um.</div></div>';
+    if (!giro) return '<div class="bo-card"><h3>4 · Kontowechselhilfe</h3><div class="bo-mu">Erst ein Girokonto eröffnen.</div></div>';
+    const w = giro.zv && giro.zv.wechsel; const p = 'w' + k.id + '_';
+    if (w) return `<div class="bo-card"><h3>4 · Kontowechselhilfe (§ 20 ZKG) <span class="ka-st g" style="float:right">erfasst</span></h3><table class="ka-t"><tr><td class="bo-mu">Bisherige Bank</td><td>${esc(w.bankName)} · ${esc(w.ibanAlt)}</td></tr><tr><td class="bo-mu">Wechseldatum</td><td>${esc(w.datum)}</td></tr><tr><td class="bo-mu">Nächster Schritt</td><td>Bis ${esc(w.fristAnf)} bei der ${esc(w.bankName)} die Liste anfordern (Online-Banking-Ansicht › Kontowechsel).</td></tr></table><div style="margin-top:8px"><span class="ka-link" data-a="konto" data-v="${giro.id}">Kontowechsel im Online-Banking öffnen ›</span></div></div>`;
+    const af = a && a.fakten.altkonto; const iban = af && (af.match(/DE\d{2}(?: ?\d{4}){4} ?\d{2}/) || [])[0];
+    return `<div class="bo-card"><h3>4 · Kontowechselhilfe (§ 20 ZKG)</h3>
+      ${af ? `<div class="bo-hint">Im Gespräch gesagt: „${esc(af)}“</div>` : '<div class="bo-mu" style="font-size:12.5px">Bisherige Bank und IBAN noch nicht erfragt (rechts „Bisherige Bank / IBAN“).</div>'}
+      <div class="ka-vf" style="grid-template-columns:170px 1fr;margin-top:8px"><label>IBAN bisheriges Konto</label><input data-k="${p}iban" value="${esc(iban || '')}" placeholder="DE.."><label>Wechseldatum</label><input data-k="${p}wd" value="${esc(this.d.minDatum || '')}" placeholder="TT.MM.JJJJ"></div>
+      <label class="ka-rad"><input type="checkbox" data-k="${p}da" checked> Daueraufträge übernehmen</label><label class="ka-rad"><input type="checkbox" data-k="${p}gl" checked> Lastschriftgläubiger informieren</label><label class="ka-rad"><input type="checkbox" data-k="${p}za" checked> Zahler (z. B. Arbeitgeber) informieren</label><label class="ka-rad"><input type="checkbox" data-k="${p}sa" checked> Restguthaben übertragen und altes Konto schließen</label>
+      <div class="bo-mu" style="font-size:12px">Frühestes Wechseldatum: 12 Geschäftstage ab heute (${esc(this.d.minDatum || '')}).</div>
+      <div style="margin-top:10px;display:flex;gap:6px"><button class="bo-btn pri" data-a="wWechsel" ${a ? '' : 'disabled'}>Ermächtigung erfassen</button><button class="bo-btn" data-a="wSchritt" data-v="5">Kein Kontowechsel gewünscht</button></div></div>`;
+  }
+  async a_wWechsel() { const k = this.d.kunde; const p = 'w' + k.id + '_'; const g = k.konten.find(x => x.produkt === 'giro' && x.status === 'aktiv'); const r = await this.tu('zkg_erfassen', { konto: g.id, iban: this.wert(p + 'iban'), datum: this.wert(p + 'wd'), da: this.wert(p + 'da'), gl: this.wert(p + 'gl'), zahler: this.wert(p + 'za'), saldo: this.wert(p + 'sa') }, 'Ermächtigung erfasst. Jetzt binnen 2 Geschäftstagen bei der bisherigen Bank anfragen.'); if (!r.fehler) { this.wiz.schritt = 5; this.render(); } }
+  wSchritt5(k, giro, fertig) {
+    const s = k.stamm; const liste = [[fertig[1], 'Legitimation und Stammdaten'], [fertig[2], 'Kontovertrag ' + k.konten.filter(x => x.status === 'aktiv').map(x => x.name).join(', ')], [giro && (giro.karten || []).some(c => c.art === 'giro'), 'girocard'], [giro && (giro.karten || []).some(c => c.art === 'visa'), 'Visa-Kartenantrag (SCHUFA-Klausel)'], [fertig[4], 'Ermächtigung Kontowechsel'], [s && (s.tel || s.mail), 'Kontaktdaten']];
+    return `<div class="bo-card"><h3>5 · Unterschrift</h3><table class="ka-t">${liste.map(([ok, t]) => `<tr><td style="width:24px">${ok ? '<span class="ka-st g">✓</span>' : '<span class="ka-st n">–</span>'}</td><td>${esc(t)}</td></tr>`).join('')}</table>
+      ${this.wiz.unterschrieben ? `<div class="mk-pad sig">✍ ${esc(s ? s.vorname + ' ' + s.name : '')}<br><small>unterschrieben am Pad · Kopien gehen ins Online-Banking-Postfach</small></div>` : `<div class="mk-pad" data-a="wUnterschrift" style="cursor:pointer">Unterschriftenpad: hier tippen, damit ${k.geschlecht === 'w' ? 'die Kundin' : 'der Kunde'} Kontovertrag, SCHUFA-Klausel und ggf. Kontowechsel-Ermächtigung unterschreibt</div>`}
+      ${this.wiz.unterschrieben ? '<div style="margin-top:10px;display:flex;gap:6px"><button class="bo-btn pri" data-a="wZu">Vorgang abschließen und Kundenakte öffnen</button></div>' : ''}</div>`;
+  }
+  async a_wUnterschrift() {
+    const k = this.d.kunde; if (!k.stamm || !k.konten.some(x => x.status === 'aktiv')) return this.shell.hinweis('Es gibt noch nichts zu unterschreiben: erst Kunde anlegen und Konto eröffnen.');
+    if (!k.besuch) return this.shell.hinweis('Die Person sitzt nicht am Beratungsplatz.');
+    this.wiz.unterschrieben = true; await this.tu('kunde_notiz', { bid: k.id, text: 'Kontoeröffnung abgeschlossen, Unterlagen am Pad unterschrieben: ' + k.konten.filter(x => x.status === 'aktiv').map(x => x.name).join(', '), auto: true });
+  }
+  a_wSchritt(v) { v = +v; if (v > 1 && !this.d.kunde.stamm) return this.shell.hinweis('Erst die Legitimation abschließen und den Kunden anlegen.'); this.wiz.schritt = v; this.msg = null; this.render(); }
+  a_wZu() { const bid = this.wiz.bid; const st = this.d.kunde && this.d.kunde.stamm; this.wiz = null; this.msg = null; this.id = st ? bid : null; this.aktualisieren(); }
+  async a_wFrage(q) { await this.aktion('filiale_fragen', { frage: q }); this.aktualisieren(); }
+  async a_wSagen() { const i = $('[data-k="wsag"]', this.el); const t = i && i.value.trim(); if (!t) return; i.value = ''; await this.aktion('filiale_fragen', { text: t }); this.aktualisieren(); for (const ms of [800, 1600, 2500, 4000, 6000, 9000, 13000, 18000, 25000, 35000, 50000, 61000]) setTimeout(() => { if (this.wiz) this.aktualisieren(); }, ms); }
   a_konto(v) { this.sel = +v; this.kontoM = +v; this.ktab = 'umsaetze'; this.uSel = null; this.msg = null; this.render(); }
   async a_sperre() {
     const arten = [['voll', 'Vollsperre (keine Verfügungen)'], ['betrag', 'Betragssperre'], ['pfaendung', 'Pfändung (PfÜB)'], ['arrest', 'Vermögensarrest (StPO)'], ['nachlass', 'Nachlasssperre (Kunde verstorben)'], ['sanktion', 'Einfrierung nach EU-Finanzsanktionen']];
@@ -285,3 +474,7 @@ export default class BankOS extends App {
   async a_personal(v, el) { if (v === 'kuendigen' && (await this.shell.dialog({ titel: 'Kündigung aussprechen?', html: '<p>Das Team bekommt das mit. Wirklich kündigen?</p>', knoepfe: [['Kündigen', 'pri'], ['Abbrechen']] })).knopf) return; await this.tu('personal', { was: v, ...this.felder(el) }, r => r.text || 'Erledigt.'); }
 }
 Object.assign(BankOS.prototype, KontoAnsicht);
+// Legitimation: Abgleich Ausweis/Erfasst direkt beim Tippen (ohne neu zu zeichnen, sonst geht der nächste Klick ins Leere)
+{ const ein = BankOS.prototype.eingabe; BankOS.prototype.eingabe = function (e) {
+  const k = String(e.target.dataset.k || ''); if (this.wiz && /^w\d+_(name|vorname|geb|ausweis|strasse|plz|ort)$/.test(k)) { const tr = e.target.closest('tr'); const n = x => String(x || '').trim().toLowerCase().replace(/ß/g, 'ss').replace(/str\./g, 'strasse'); if (tr) tr.lastElementChild.innerHTML = n(e.target.value) === n(tr.children[1].textContent) ? '<span class="ka-st g">✓</span>' : '<span class="ka-st o">abweichend</span>'; }
+  if (ein) ein.call(this, e); }; }

@@ -18,7 +18,7 @@ function erzeugen(S, v, art) {
     case 'ausweis': {
       const abgelaufen = r.chance(0.04);
       const gueltig = abgelaufen ? `${String(r.int(1, 28)).padStart(2, '0')}.${String(r.int(1, 12)).padStart(2, '0')}.${K.jahr(S.zeit) - 1}` : `${String(r.int(1, 28)).padStart(2, '0')}.${String(r.int(1, 12)).padStart(2, '0')}.${K.jahr(S.zeit) + r.int(1, 9)}`;
-      return neu(S, p.id, 'ausweis', `Personalausweis ${p.v} ${p.n}`, { name: p.n.toUpperCase(), vorname: p.v.toUpperCase(), geb: p.geb, gebOrt: r.pick(['SIEGBURG', 'BONN', 'KÖLN', 'TROISDORF', 'HENNEF', 'BEOGRAD', 'ISTANBUL', 'DÜSSELDORF']), nr: p.ausweis, gueltig, adresse: `${p.plz} ${p.ort.toUpperCase()}\n${p.strasse.toUpperCase()}`, staat: 'DEUTSCH' }, { producer: 'Scan Filiale Siegburg (Canon DR-C225)' }, { abgelaufen, besuch: v.id });
+      return neu(S, p.id, 'ausweis', `Personalausweis ${p.v} ${p.n}`, { name: p.n.toUpperCase(), vorname: p.v.toUpperCase(), geb: p.geb, gebOrt: r.pick(['SIEGBURG', 'BONN', 'KÖLN', 'TROISDORF', 'HENNEF', 'BEOGRAD', 'ISTANBUL', 'DÜSSELDORF']), nr: p.ausweis, gueltig, adresse: (a => `${a.plz} ${a.ort.toUpperCase()}\n${a.strasse.toUpperCase()}`)(p.ausweisAdresse || p), staat: 'DEUTSCH' }, { producer: 'Scan Filiale Siegburg (Canon DR-C225)' }, { abgelaufen, besuch: v.id });
     }
     case 'gehalt': {
       const out = [];
