@@ -36,7 +36,7 @@ function visa(S, { konto, stufe, limit }) {
   const s = VISA[stufe]; if (!s) return fehler('Kartenart wählen.');
   const l = Math.round(+String(limit).replace(/\./g, '').replace(',', '.')); if (!(l >= s.min && l <= s.max)) return fehler(`${s.name}: Verfügungsrahmen ${s.min.toLocaleString('de-DE')} bis ${s.max.toLocaleString('de-DE')} €.`);
   const sch = BL.schufa(S, p.id); // SCHUFA-Abfrage gehört zum Antrag
-  const c = { id: C.nid(S), art: 'visa', stufe, nr: `4${C.R(S).int(100, 999)} ${C.R(S).int(10, 99)}•• •••• ${C.R(S).int(1000, 9999)}`, limit: l, gebuehr: s.gebuehr, status: 'beantragt', bestellt: S.zeit, name: `${p.v} ${p.n}`, schufa: sch.id, saldo: 0 };
+  const c = { id: C.nid(S), art: 'visa', stufe, nr: `4${C.R(S).int(100, 999)} ${C.R(S).int(10, 99)}•• •••• ${C.R(S).int(1000, 9999)}`, limit: l, gebuehr: s.gebuehr, ablauf: `${String(K.monat(S.zeit)).padStart(2, '0')}/${String(K.jahr(S.zeit) + 4).slice(2)}`, status: 'beantragt', bestellt: S.zeit, name: `${p.v} ${p.n}`, schufa: sch.id, saldo: 0 };
   L(k).push(c); const v = aktBesuch(S, p.id); if (v) v.visa = true;
   C.um(S, K.inDiensttagen(S.zeit, 1) + 11 * 60, 'zv', { art: 'visaEntscheid', konto: k.id, karte: c.id });
   return { ok: true, schufa: sch.id };
