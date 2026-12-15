@@ -6,11 +6,17 @@ const C = require('./kern.js');
 const K = require('./kalender.js');
 
 const ART = ['freundlich, gesprächig', 'knapp, sachlich', 'misstrauisch gegenüber Banken', 'ungeduldig', 'unsicher, fragt viel nach', 'selbstbewusst, verhandelt gern', 'herzlich, rheinisch', 'gestresst, wenig Zeit'];
+// [männlich, weiblich, Brutto, beamtet, passende Branchen der Arbeitgeber]
 const BERUFE = [
-  ['Pflegefachkraft', 3900, 0], ['Verwaltungsangestellte/r', 3600, 0], ['Erzieher/in', 3500, 0], ['Lagerist/in', 2900, 0], ['Elektroniker/in', 3700, 0], ['Kfz-Mechatroniker/in', 3300, 0],
-  ['Bürokauffrau/-mann', 3200, 0], ['Softwareentwickler/in', 5600, 0], ['Lehrer/in', 5200, 1], ['Verkäufer/in', 2700, 0], ['Berufskraftfahrer/in', 3100, 0], ['Ingenieur/in', 5900, 0],
-  ['Sachbearbeiter/in Versicherung', 4100, 0], ['Polizeibeamter/-beamtin', 4300, 1], ['Medizinische Fachangestellte', 2900, 0], ['Zeitarbeitskraft Produktion', 2600, 0],
+  ['Pflegefachmann', 'Pflegefachfrau', 3900, 0, ['Krankenhaus', 'Pflege']], ['Verwaltungsangestellter', 'Verwaltungsangestellte', 3600, 0, ['Verwaltung']],
+  ['Erzieher', 'Erzieherin', 3500, 0, ['Kita']], ['Lagerist', 'Lageristin', 2900, 0, ['Logistik', 'Einzelhandel']], ['Elektroniker', 'Elektronikerin', 3700, 0, ['Handwerk Elektro', 'Industrie']],
+  ['Kfz-Mechatroniker', 'Kfz-Mechatronikerin', 3300, 0, ['Autohandel']], ['Bürokaufmann', 'Bürokauffrau', 3200, 0, ['Handwerk', 'Handwerk Elektro', 'Logistik', 'Autohandel', 'Industrie', 'Versicherung']],
+  ['Softwareentwickler', 'Softwareentwicklerin', 5600, 0, ['IT']], ['Lehrer', 'Lehrerin', 5200, 1, ['Schule']], ['Verkäufer', 'Verkäuferin', 2700, 0, ['Einzelhandel', 'Autohandel']],
+  ['Berufskraftfahrer', 'Berufskraftfahrerin', 3100, 0, ['Logistik']], ['Ingenieur', 'Ingenieurin', 5900, 0, ['Industrie', 'IT']], ['Sachbearbeiter', 'Sachbearbeiterin', 4100, 0, ['Versicherung']],
+  ['Polizeibeamter', 'Polizeibeamtin', 4300, 1, ['Polizei']], ['Medizinischer Fachangestellter', 'Medizinische Fachangestellte', 2900, 0, ['Arztpraxis', 'Krankenhaus']],
+  ['Produktionshelfer', 'Produktionshelferin', 2600, 0, ['Zeitarbeit']], ['Metallbauer', 'Metallbauerin', 3400, 0, ['Handwerk']], ['Automobilkaufmann', 'Automobilkauffrau', 3500, 0, ['Autohandel']],
 ];
+const BEAMT_AG = { Schule: ['Land NRW (Gesamtschule Siegburg)', 'Land NRW (Anno-Gymnasium Siegburg)'], Polizei: ['Polizeipräsidium Bonn', 'Kreispolizeibehörde Rhein-Sieg-Kreis'] };
 
 function brutto2netto(brutto, stkl = 1) {
   // grob, aber konsistent: Steuer + SV wie in einer echten Abrechnung
@@ -30,8 +36,10 @@ function neuePerson(S, o = {}) {
   const umland = r.chance(0.3);
   const [str, teil] = r.pick(D.STRASSEN); const [plz, ort] = umland ? r.pick(D.ORTE_UMLAND) : ['53721', 'Siegburg'];
   const rente = alter >= 66;
-  const beruf = rente ? ['Rentner/in', 0, 0] : r.pick(BERUFE);
-  const ag = rente ? { n: 'Deutsche Rentenversicherung', sicher: 0.99, oeff: true } : beruf[2] ? { n: r.pick(['Land NRW', 'Bezirksregierung Köln']), sicher: 0.99, oeff: true, beamt: true } : r.pick(D.ARBEITGEBER.filter(a => !a.oeff));
+  const bz = rente ? null : r.pick(BERUFE);
+  const beruf = rente ? [g === 'w' ? 'Rentnerin' : 'Rentner', 0, 0] : [g === 'w' ? bz[1] : bz[0], bz[2], bz[3]];
+  const passt = bz ? D.ARBEITGEBER.filter(a => bz[4].includes(a.branche)) : [];
+  const ag = rente ? { n: 'Deutsche Rentenversicherung', sicher: 0.99, oeff: true } : beruf[2] ? { n: r.pick(BEAMT_AG[bz[4][0]] || ['Land NRW']), sicher: 0.99, oeff: true, beamt: true } : r.pick(passt.length ? passt : D.ARBEITGEBER.filter(a => !a.oeff));
   const brutto = rente ? 0 : Math.round(beruf[1] * (0.8 + r() * 0.45) / 10) * 10;
   const stkl = r.weighted([[1, 5], [3, 2], [4, 3], [5, 1]]);
   const lohn = rente ? null : brutto2netto(brutto, stkl);

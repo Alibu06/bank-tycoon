@@ -105,6 +105,11 @@ function anfrageSchriftlich(S, typ) {
 // Letzte Anfrage/Beratung dieser Person, auf die sich eine Mail beziehen kann (30 Tage)
 function vorgangVon(S, bid) { return F(S).liste.slice().reverse().find(v => v.bid === bid && v.typ !== 'service' && S.zeit - v.z < 30 * K.TAG && v.status !== 'gegangen' && v.status !== 'verloren'); }
 
+// alte Spielstände: „Erzieher/in“ -> passende Form
+function berufForm(p) { const b = String(p.beruf || ''); const w = p.g === 'w';
+  if (b === 'Bürokauffrau/-mann') return w ? 'Bürokauffrau' : 'Bürokaufmann'; if (b === 'Polizeibeamter/-beamtin') return w ? 'Polizeibeamtin' : 'Polizeibeamter';
+  if (b === 'Verwaltungsangestellte/r') return w ? 'Verwaltungsangestellte' : 'Verwaltungsangestellter';
+  return b.replace(/\/in\b/, w ? 'in' : '').replace(/ Versicherung$/, ' bei einer Versicherung').replace(/^Pflegefachkraft$/, w ? 'Pflegefachfrau' : 'Pflegefachmann'); }
 // Angebote/Hinweise zum Girokonto, die keine Frage nach Fakten sind (Karte, Kreditkarte, Kontowechsel)
 const KARTE_RE = /giro-?card|giro-?karte|bank-?karte|ec-?karte|debit-?karte|konto-?karte|\bkarte\b/i, KREDIT_RE = /kredit-?karte|\bvisa\b/i, WECHSEL_RE = /unterschreib|unterschrift|konto-?wechsel|wechsel|ermächtigung|alte(s|n)? (bank|konto)/i, NICHTS_RE = /\b(nicht|nichts|nix|kein\w*)\b/i;
 // Kurze Antworten („richtig“, „ja“, „nein“) auf die letzte Frage des Kunden: feste Reaktion statt KI
@@ -281,14 +286,14 @@ function bauen(S, v, p, r) {
   const ichBin = p.typ === 'firma' ? `${p.g === 'w' ? 'Frau' : 'Herr'} ${p.n} von der ${p.firma}` : `${p.v} ${p.n}`;
   fk('person', p.typ === 'firma' ? `Hier, bitte. ${p.v} ${p.n}, ich bin ${p.rf === 'e.K.' ? 'Inhaber' + (p.g === 'w' ? 'in' : '') : 'Geschäftsführer' + (p.g === 'w' ? 'in' : '')} der ${p.firma}.` : `Bitte schön. ${p.v} ${p.n}, ich wohne ${p.strasse} in ${p.ort}.`);
   if (p.typ === 'privat') {
-    fk('beruf', p.brutto ? `Ich bin ${p.beruf} bei ${p.ag}, ${p.seit ? 'seit ' + p.seit + ' Jahren' : 'seit ein paar Monaten'}${p.seit < 1 ? ', noch in der Probezeit' : ''}.` : 'Ich bin in Rente.');
+    fk('beruf', p.brutto ? `Ich bin ${berufForm(p)} bei ${p.ag}, ${p.seit ? 'seit ' + p.seit + ' Jahren' : 'seit ein paar Monaten'}${p.seit < 1 ? ', noch in der Probezeit' : ''}.` : 'Ich bin in Rente.');
     fk('wohnen', p.miete ? `Zur Miete, warm ${eur(p.miete)}.` : 'Wir wohnen im eigenen Haus, das ist abbezahlt.');
     const q = W.partner(S, p, { erzwingen: v.typ === 'baufi' && r.chance(0.8) });
     fk('familie', p.haushalt === 1 ? 'Ich lebe allein.' : `Wir sind ${p.haushalt} Personen im Haushalt${q ? `, ${q.g === 'w' ? 'meine' : 'mein'} ${q.g === 'w' ? (p.verheiratet ? 'Frau' : 'Partnerin') : (p.verheiratet ? 'Mann' : 'Partner')} und ich${p.haushalt > 2 ? ' und ' + (p.haushalt === 3 ? 'unser Kind' : (p.haushalt - 2) + ' Kinder') : ''}` : ''}.`);
     if (q) {
       const rolle = q.g === 'w' ? (p.verheiratet ? 'Frau' : 'Partnerin') : (p.verheiratet ? 'Mann' : 'Partner'); const pr = q.g === 'w' ? 'Sie' : 'Er';
       fk('partner', `${q.g === 'w' ? 'Meine' : 'Mein'} ${rolle} ${q.v}${q.n !== p.n ? ' ' + q.n : ''} und ich${p.verheiratet ? ' – wir sind verheiratet' : ' – wir leben zusammen, verheiratet sind wir nicht'}.`);
-      fk('p_beruf', q.brutto ? `${pr} ist ${q.beruf} bei ${q.ag}, ${q.seit ? 'seit ' + q.seit + ' Jahren' : 'seit ein paar Monaten'}.` : `${pr} ist schon in Rente.`);
+      fk('p_beruf', q.brutto ? `${pr} ist ${berufForm(q)} bei ${q.ag}, ${q.seit ? 'seit ' + q.seit + ' Jahren' : 'seit ein paar Monaten'}.` : `${pr} ist schon in Rente.`);
       fk('p_einkommen', q.brutto ? `${q.v} bekommt netto etwa ${eur(q.netto)} im Monat.` : `${q.v} hat ${eur(q.netto)} Rente im Monat.`);
     } else {
       const t = p.haushalt === 1 ? 'Ich bin Single, ich lebe allein.' : 'Ich bin alleinerziehend, einen Partner gibt es bei uns nicht.';
@@ -300,6 +305,8 @@ function bauen(S, v, p, r) {
   const verschweigt = ['kredit', 'baufi'].includes(v.typ) && p.schulden && r.chance(0.45);
   const angabeNetto = betrug ? Math.round(p.netto * (1.45 + r() * 0.4) / 10) * 10 : p.netto;
   if (betrug) { p.fake = true; p.fakeNetto = angabeNetto; p.fakeAg = r.chance(0.5) ? r.pick(D.ARBEITGEBER_FAKE) : null; }
+  // Wer lügt, lügt durchgehend: Beruf und Arbeitgeber passen zur erfundenen Firma
+  if (p.fakeAg && v.fakten.beruf) v.fakten.beruf.text = `Ich bin ${/Logistik/.test(p.fakeAg.n) ? (p.g === 'w' ? 'Disponentin' : 'Disponent') : /Bau/.test(p.fakeAg.n) ? (p.g === 'w' ? 'Bauleiterin' : 'Bauleiter') : (p.g === 'w' ? 'Objektleiterin' : 'Objektleiter')} bei ${p.fakeAg.n}, seit ${r.int(2, 6)} Jahren.`;
   if (p.typ === 'privat') fk('einkommen', p.brutto ? `Netto bekomme ich ${betrug ? 'gut ' : 'etwa '}${eur(angabeNetto)}${p.fakeAg ? ' bei ' + p.fakeAg.n : ''}.` : `Meine Rente sind ${eur(p.netto)} netto.`);
   fk('kredite', verschweigt ? 'Nein, nichts Nennenswertes.' : p.schulden ? `Ja, ich zahle ${eur(p.schulden)} im Monat für eine Finanzierung bei einer anderen Bank.` : 'Nein, keine.');
   v.wahr = { betrug, verschweigt };
