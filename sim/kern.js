@@ -25,6 +25,11 @@ const EXTERN = {
   nachlass: { name: 'Amtsgericht Siegburg – Nachlassgericht', kurz: 'AG', mail: 'nachlass@ag-siegburg.nrw.de', tel: '02241 305-412', art: 'förmlich' },
   sparkasse: { name: 'Sparkasse KölnBonn – Zahlungsverkehr/Rückrufe', kurz: 'SK', mail: 'recall-zv@sparkasse-koelnbonn.de', tel: '0221 226-1', art: 'sachlich, routiniert' },
   screening: { name: 'BankOS Sanktionslisten-Screening', kurz: 'SL', mail: 'screening@bankos-software.de', art: 'System' },
+  ionos: { name: 'IONOS SE (Kundenservice)', kurz: 'IO', mail: 'service@ionos.de', art: 'freundlich, System' },
+  agentur: { name: 'Pixelwerk Köln – App-Entwicklung (Jonas Reimann)', kurz: 'PK', mail: 'j.reimann@pixelwerk-koeln.de', tel: '0221 9547-310', art: 'locker, technisch' },
+  wettbewerb: { name: 'Wettbewerbszentrale – Büro Bad Homburg', kurz: 'WZ', mail: 'bad-homburg@wettbewerbszentrale.de', tel: '06172 1215-0', art: 'förmlich, juristisch' },
+  vznrw: { name: 'Verbraucherzentrale NRW e. V. – Marktcheck', kurz: 'VZ', mail: 'recht@verbraucherzentrale.nrw', tel: '0211 3809-0', art: 'förmlich, bestimmt' },
+  ldi: { name: 'Landesbeauftragte für Datenschutz und Informationsfreiheit NRW', kurz: 'LD', mail: 'poststelle@ldi.nrw.de', tel: '0211 38424-0', art: 'förmlich, behördlich' },
   alle: { name: 'MKB alle Mitarbeitenden', kurz: 'MKB', mail: 'alle@mkb.de', art: 'Verteiler' },
 };
 

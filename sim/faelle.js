@@ -32,7 +32,7 @@ function H(S, f, typ) {
 }
 
 let MODULE = null;
-const mods = () => MODULE || (MODULE = [...require('./faelle/start.js'), ...require('./faelle/alltag.js'), ...require('./faelle/ausbau.js'), ...require('./faelle/behoerden.js'), require('./excel.js').MODUL]);
+const mods = () => MODULE || (MODULE = [...require('./faelle/start.js'), ...require('./faelle/alltag.js'), ...require('./faelle/ausbau.js'), ...require('./faelle/behoerden.js'), ...require('./faelle/digital.js'), require('./excel.js').MODUL]);
 const MOD = () => Object.fromEntries(mods().map(m => [m.typ, m]));
 
 function starte(S, typ, args = {}) {
@@ -91,6 +91,7 @@ function termin(S, t) {
     case 'personal': require('./personal.js').termin(S, d); break;
     case 'ausbau': require('./ausbau.js').termin(S, d); break;
     case 'konzern': require('./konzern.js').termin(S, d); break;
+    case 'digital': require('./digital.js').termin(S, d); break;
   }
 }
 

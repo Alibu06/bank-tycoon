@@ -106,7 +106,7 @@ function monat(S) {
   let zE = 0, zA = 0, prov = 0, risiko = 0, kosten = 0, pers = 0;
   for (const e of k.einheiten.filter(e => e.status === 'offen')) {
     const online = e.art === 'online'; const q = online ? ONLINE[e.wahl].qualitaet : 0.6;
-    const rate = online ? Math.max(0.001, 0.003 + Math.max(0, vTG) * 0.022 + q * 0.004 + ((S.werte.ruf || 30) - 50) / 6000) : e.art === 'tochter' ? 0.03 : 0.004;
+    const rate = online ? Math.max(0.001, 0.003 + Math.max(0, vTG) * 0.022 + q * 0.004 + ((S.werte.ruf || 30) - 50) / 6000) * require('./digital.js').appFaktor(S) : e.art === 'tochter' ? 0.03 : 0.004;
     e.kunden = Math.max(0, e.kunden + (e.potenzial - e.kunden) * rate * (0.8 + r() * 0.4));
     const proKopfE = online ? 11000 * (1 + vTG * 0.4) : 13000 * e.kk; const proKopfK = online ? 2500 * (1 + vR * 0.3) : 8000 * e.kk;
     let dE = (e.kunden * proKopfE - e.einlagen) * 0.3, dK = (e.kunden * proKopfK - e.kredite) * 0.25;

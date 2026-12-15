@@ -57,6 +57,7 @@ function outlook(S) {
     ...x, id: m.id, von: m.von, vonName: m.vonName, vonMail: m.vonMail, kurz: m.kurz, an: m.an, anName: m.ordner === 'gesendet' ? C.person(S, m.an).name : 'Milovanovic, Aleksandar', anMail: m.ordner === 'gesendet' ? C.person(S, m.an).mail : null, cc: m.cc, bezug: m.bezug || null,
     betreff: m.betreff, text: m.text, z: m.z, zeit: K.uhr(m.z), datum: K.datum(m.z), wt: K.WT[K.wochentag(m.z)], heute: K.tagBeginn(m.z) === K.tagBeginn(S.zeit), gestern: K.tagBeginn(m.z) === K.tagBeginn(S.zeit) - K.TAG,
     gelesen: m.gelesen, az: null, optionen: m.optionen, anh: (m.anh || []).map(a => typeof a === 'string' ? a : a.name), anhBeleg: m.anhBeleg || null, anhRechnung: m.anhRechnung || null, wichtig: m.wichtig, beantwortet: !!m.beantwortet, fall: m.fall, xlAnh: !!(m.xl && m.xl.length), verlauf: (m.verlauf || []).map(v => ({ ...v, zeit: K.uhr(v.z), datum: K.datum(v.z) })),
+    sig: m.ohneSig ? null : (m.von === 'MIL' || (m.von && !String(m.von).includes(':'))) ? sigDaten(S, m.von) : null,
   }));
 }
 function teams(S) {

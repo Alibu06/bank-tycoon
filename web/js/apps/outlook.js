@@ -563,12 +563,12 @@ export default class Outlook extends App {
       if (!c.an.length) return this.shell.hinweis('Bitte mindestens einen Empfänger angeben.');
       for (const p of [...c.an, ...(c.cc || []), ...(c.bcc || [])]) r = await this.aktion('mail_weiterleiten', { id: c.id, an: p.key, text });
     } else if (c.modus === 'antwort') {
-      r = await this.aktion('mail_antwort', { id: c.id, text, opt: c.opt || undefined, anh: (c.anh || []).map(a => a.id), planen, cc: ccKeys, wichtig: !!c.wichtig, kat: c.kat || undefined });
+      r = await this.aktion('mail_antwort', { id: c.id, text, opt: c.opt || undefined, anh: (c.anh || []).map(a => a.id), planen, cc: ccKeys, wichtig: !!c.wichtig, kat: c.kat || undefined, sig: c.sig !== false });
     } else {
       if (!c.an.length) return this.shell.hinweis('Bitte mindestens einen Empfänger angeben.');
       const betreff = String(c.betreff || '').trim();
       if (!betreff) { const q = await this.shell.dialog({ titel: 'Ohne Betreff senden?', html: '<p>Diese Nachricht hat keinen Betreff. Trotzdem senden?</p>', knoepfe: [['Senden', 'pri'], ['Nicht senden']] }); if (q.knopf !== 0) return; }
-      r = await this.aktion('mail_neu', { an: c.an[0].key, cc: [...c.an.slice(1).map(p => p.key), ...ccKeys], betreff: betreff || '(kein Betreff)', text, anh: (c.anh || []).map(a => a.id), planen, wichtig: !!c.wichtig, kat: c.kat || undefined });
+      r = await this.aktion('mail_neu', { an: c.an[0].key, cc: [...c.an.slice(1).map(p => p.key), ...ccKeys], betreff: betreff || '(kein Betreff)', text, anh: (c.anh || []).map(a => a.id), planen, wichtig: !!c.wichtig, kat: c.kat || undefined, sig: c.sig !== false });
     }
     if (r && r.fehler) return;
     if (r && r.geplant) this.shell.hinweis('Zustellung geplant: ' + zeitText(r.um) + '. Sie finden die Nachricht im Ordner „Geplant“.');

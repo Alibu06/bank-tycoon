@@ -161,6 +161,7 @@ const GET = {
   '/api/extranet': () => BA.extranet(S),
   '/api/mvp': () => BA.mvp(S),
   '/api/vergleich': () => BA.vergleich(S),
+  '/api/digital': () => require('../sim/digital.js').ansicht(S),
   '/api/handelsregister': q => ({ treffer: require('../sim/belege.js').handelsregister(S, q.q), q: q.q || '' }),
   '/api/ausbau': q => require('../sim/ausbau.js').webAnsicht ? require('../sim/ausbau.js').webAnsicht(S, q) : {},
   '/api/spiel/liste': () => liste(),

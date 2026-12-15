@@ -27,6 +27,13 @@ const LOGOS = {
   revolut: `${si('revolut.svg', '#191C1F', 90)}<div style="font:700 50px/1 SS;color:#191C1F;margin-left:14px">Revolut</div>`,
   n26: si('n26.svg', '#36A18B', 100),
   datev: si('datev.svg', '#00A443', 100),
+  ionos: fs.readFileSync(path.join(SRC, 'ionos.svg'), 'utf8').replace(/<title>.*?<\/title>/, '').replace('viewBox="0 0 24 24"', 'viewBox="0 8.4 24 7.2"').replace('<svg ', '<svg style="height:64px;width:213px;fill:#003D8F" '),
+  appstore: `${si('appstore.svg', '#0D96F6', 90)}<div style="font:600 44px/1 SS;color:#1d1d1f;margin-left:14px">App Store</div>`,
+  googleplay: `${si('googleplay.svg', '#34A853', 90)}<div style="font:600 44px/1 SS;color:#3c4043;margin-left:14px">Google Play</div>`,
+  wettbewerb: `<div style="width:88px;height:88px;border-radius:50%;background:#B5121B;display:flex;align-items:center;justify-content:center;color:#fff;font:700 40px SS">W</div>${zeile(['Wettbewerbszentrale', 46], ['Zentrale zur Bekämpfung unlauteren Wettbewerbs', 20], '#B5121B', '#4b5563')}`,
+  vznrw: `<div style="background:#00843D;color:#fff;font:700 34px/1 SS;padding:14px 16px;border-radius:6px">vz</div>${zeile(['verbraucherzentrale', 44], ['Nordrhein-Westfalen', 26], '#00843D', '#3b3b3b')}`,
+  ldi: NRW('LDI NRW', 'Datenschutz und Informationsfreiheit'),
+  agentur: `<div style="width:84px;height:84px;background:conic-gradient(#FF4D6D 0 25%,#FFB703 0 50%,#06D6A0 0 75%,#118AB2 0);border-radius:12px"></div>${zeile(['pixelwerk', 54], ['App-Entwicklung · Köln', 24], '#1d1d1f', '#6b7280')}`,
   // Behörden (Bundesadler bzw. NRW-Wappen)
   bundesbank: ADLER('Deutsche Bundesbank', 'EUROSYSTEM'),
   bafin: `${img('adler.png', 100)}<div style="display:flex;flex-direction:column;justify-content:center;margin-left:18px"><div style="font:700 64px/0.9 SS;color:#1d3f6e">BaFin</div><div style="font:400 20px/1.15 SS;color:#3b3b3b;margin-top:6px">Bundesanstalt für<br>Finanzdienstleistungsaufsicht</div></div>`,

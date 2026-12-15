@@ -7,6 +7,9 @@ export const SEITEN = {
   mvp: { titel: 'MVP-Portal – BaFin', url: 'portal.mvp.bafin.de/erlaubnis/nachreichung', modul: './web/mvp.js', fav: 'mvp' },
   hr: { titel: 'Handelsregister', url: 'www.handelsregister.de/rp_web/normalesuche', modul: './web/hr.js', fav: 'hr' },
   vergleich: { titel: 'Zinsvergleich', url: 'www.zinsvergleich.de/rhein-sieg', modul: './web/vergleich.js', fav: 'vergleich' },
+  mkbde: { titel: 'MKB Milovanovic Kreditbank', url: 'www.mkb.de', modul: './web/mkbde.js', fav: 'mkbde' },
+  cms: { titel: 'IONOS MyWebsite – Editor', url: 'mywebsite.ionos.de/editor/mkb.de', modul: './web/cms.js', fav: 'ionos' },
+  appstudio: { titel: 'App-Studio · MKB', url: 'appstudio.mkb.de/banking-app', modul: './web/appstudio.js', fav: 'appstudio' },
 };
 
 export default class Edge extends App {

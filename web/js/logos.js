@@ -10,6 +10,7 @@ export const LOGO = {
   'x:notar': L('notar'), 'x:presse': L('presse'), 'x:werbung': L('presse'), 'x:inkasso': L('creditreform'), 'x:ihk': L('ihk'),
   'x:investor': L('investor'), 'x:ezb': L('ezb'), 'x:boerse': L('boerse'), 'x:fca': L('fca'), 'x:stelle': L('stepstone'), 'x:makler': L('makler'),
   'x:telekom': L('telekom'), 'x:reinigung': L('reinigung'), 'x:karten': L('dsv'), 'x:branchenbuch': L('branchenbuch'), 'x:anwalt': L('anwalt'),
+  'x:ionos': L('ionos'), 'x:agentur': L('agentur'), 'x:wettbewerb': L('wettbewerb'), 'x:vznrw': L('vznrw'), 'x:ldi': L('ldi'),
   'x:k_ksk': L('ksk'), 'x:k_vrbank': L('vrbank'), 'x:k_deutsche': L('deutsche'), 'x:k_targo': L('targo'),
 };
 // Briefkopf amtlicher Schreiben nach Absender
@@ -20,6 +21,8 @@ export function logoFuer(behoerde) {
   if (/^Standesamt Siegburg/.test(b)) return L('siegburg');
   if (/^Milovanovic Kreditbank/.test(b)) return 'img/mkb.png';
   if (/^Rheinland Revision/.test(b)) return L('pruefer');
+  if (/Wettbewerb/.test(b)) return L('wettbewerb');
+  if (/^Verbraucherzentrale/.test(b)) return L('vznrw');
   return null; // u. a. gefälschte Schreiben: kein Logo
 }
 
@@ -38,7 +41,10 @@ export const FIRMA = {
   werbung: { name: 'Rhein-Sieg-Anzeiger · Anzeigenabteilung', adr: 'Neue Poststraße 13 · 53721 Siegburg', tel: '02241 1209-0', bank: 'Sparkasse KölnBonn · DE02 3705 0198 0010 4422 17', ust: 'DE 122 115 380', reg: 'HRA 8805, AG Köln' },
   edb: { name: 'Entschädigungseinrichtung deutscher Banken GmbH', adr: 'Burgstraße 28 · 10178 Berlin', tel: '030 59 00 11 960', bank: 'Deutsche Bundesbank · DE93 1000 0000 0010 0015 02', ust: '—', reg: 'HRB 74975, AG Charlottenburg' },
   pruefer: { name: 'Rheinland Revision GmbH Wirtschaftsprüfungsgesellschaft', adr: 'Adenauerallee 136 · 53113 Bonn', tel: '0228 98410-0', bank: 'Sparkasse KölnBonn · DE88 3705 0198 0022 1180 40', ust: 'DE 219 077 341', reg: 'HRB 9922, AG Bonn' },
+  ionos: { name: 'IONOS SE', adr: 'Elgendorfer Straße 57 · 56410 Montabaur', tel: '0721 170 555', bank: 'Commerzbank Karlsruhe · DE65 6604 0018 0214 3900 00', ust: 'DE 815 563 912', reg: 'HRB 24498, AG Montabaur · Vorstand: Achim Weiß' },
+  wettbewerb: { name: 'Wettbewerbszentrale e. V.', adr: 'Landgrafenstraße 24 B · 61348 Bad Homburg', tel: '06172 1215-0', bank: 'Frankfurter Volksbank · DE59 5019 0000 0000 1022 10', ust: '—', reg: 'VR 4610, AG Bad Homburg' },
+  vznrw: { name: 'Verbraucherzentrale NRW e. V.', adr: 'Helmholtzstraße 19 · 40215 Düsseldorf', tel: '0211 3809-0', bank: 'Stadtsparkasse Düsseldorf · DE07 3005 0110 0010 1550 15', ust: '—', reg: 'VR 4370, AG Düsseldorf' },
   ihk: { name: 'Industrie- und Handelskammer Bonn/Rhein-Sieg', adr: 'Bonner Talweg 17 · 53113 Bonn', tel: '0228 2284-0', bank: 'Sparkasse KölnBonn · DE58 3705 0198 0000 0094 01', ust: '—', reg: 'Körperschaft des öffentlichen Rechts' },
 };
-export const FIRMA_LOGO = { vermieter: 'vermieter', rhenag: 'rhenag', bankos: 'lindner', schufa: 'schufa', telekom: 'telekom', reinigung: 'reinigung', prosegur: 'prosegur', karten: 'dsv', branchenbuch: 'branchenbuch', stelle: 'stepstone', werbung: 'presse', edb: 'edb', pruefer: 'pruefer', ihk: 'ihk' };
+export const FIRMA_LOGO = { vermieter: 'vermieter', rhenag: 'rhenag', bankos: 'lindner', schufa: 'schufa', telekom: 'telekom', reinigung: 'reinigung', prosegur: 'prosegur', karten: 'dsv', branchenbuch: 'branchenbuch', stelle: 'stepstone', werbung: 'presse', edb: 'edb', pruefer: 'pruefer', ihk: 'ihk', ionos: 'ionos', wettbewerb: 'wettbewerb', vznrw: 'vznrw' };
 export const firmaLogo = von => FIRMA_LOGO[von] ? L(FIRMA_LOGO[von]) : null;

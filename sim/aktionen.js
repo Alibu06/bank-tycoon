@@ -35,11 +35,11 @@ const AKTIONEN = {
   mail_markieren(S, d) { return OL.markieren(S, d); },
   mail_regel(S, d) { return OL.regel(S, d); },
   mail_kategorien(S, d) { return OL.kategorien(S, d); },
-  mail_antwort(S, { id, text, opt, anh, cc, wichtig, kat }) {
+  mail_antwort(S, { id, text, opt, anh, cc, wichtig, kat, sig }) {
     const m = S.mails.find(x => x.id === id); if (!m) return fehler('Mail nicht gefunden');
     const xl = require('./excel.js').anhaengen(S, anh);
     const g = C.gesendet(S, { an: m.von, betreff: 'AW: ' + m.betreff.replace(/^(AW: )+/, ''), text, fall: m.fall, bezug: m.id, xl });
-    OL.zusatz(S, g, { cc, wichtig, kat });
+    OL.zusatz(S, g, { cc, wichtig, kat }); if (sig === false) g.ohneSig = true;
     m.verlauf.push({ von: 'MIL', text, z: S.zeit }); m.beantwortet = S.zeit;
     const optionen = m.optionen; antwortVermerken(S, 'mail', id);
     if (opt && m.fall) F.option(S, m.fall, opt, { quelle: 'mail', ref: id, text });
@@ -48,10 +48,10 @@ const AKTIONEN = {
     OL.ccEreignisse(S, g, { text, betreff: m.betreff, xl });
     return { gesendet: g.id };
   },
-  mail_neu(S, { an, betreff, text, anh, cc, wichtig, kat }) {
+  mail_neu(S, { an, betreff, text, anh, cc, wichtig, kat, sig }) {
     if (!an) return fehler('Kein Empfänger');
     const xl = require('./excel.js').anhaengen(S, anh);
-    const g = C.gesendet(S, { an, betreff, text, xl }); OL.zusatz(S, g, { cc, wichtig, kat });
+    const g = C.gesendet(S, { an, betreff, text, xl }); OL.zusatz(S, g, { cc, wichtig, kat }); if (sig === false) g.ohneSig = true;
     F.ereignis(S, { typ: 'mail_an', an, text, betreff, xl });
     OL.ccEreignisse(S, g, { text, betreff, xl });
     return { gesendet: g.id };
@@ -143,6 +143,7 @@ const AKTIONEN = {
   meldung(S, d) { return require('./aufsicht.js').einreichen(S, d); },
   kapitalplanung(S, d) { return require('./aufsicht.js').kapitalplanung(S, d); },
   ausbau(S, d) { return require('./ausbau.js').aktion(S, d); },
+  digital(S, d) { return require('./digital.js').aktion(S, d); },
   personal(S, d) { return require('./personal.js').aktion(S, d); },
 
   // ---------- Excel / Word

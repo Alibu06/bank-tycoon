@@ -21,7 +21,7 @@ const VERTRAEGE = [
   { id: 'prosegur', name: 'Werttransport/Bargeldversorgung', partner: 'Prosegur Cash Services Germany GmbH', konditionen: '95,00 € netto je Transport + USt = 113,05 €', art: 'sach' },
   { id: 'karten', name: 'Girocard-Herstellung (Kartenservice)', partner: 'Deutscher Sparkassen Verlag (Karten)', konditionen: '7,50 € netto je Karte + USt', art: 'sach' },
 ];
-const ABSENDER = { stelle: 'x:stelle', vermieter: 'x:vermieter', rhenag: 'x:rhenag', bankos: 'x:bankos', schufa: 'x:schufa', telekom: 'x:telekom', reinigung: 'x:reinigung', prosegur: 'x:prosegur', karten: 'x:karten', branchenbuch: 'x:branchenbuch', edb: 'x:edb', ihk: 'x:ihk', werbung: 'x:werbung', makler: 'x:makler', pruefer: 'x:pruefer', it: 'x:bankos' };
+const ABSENDER = { stelle: 'x:stelle', vermieter: 'x:vermieter', rhenag: 'x:rhenag', bankos: 'x:bankos', schufa: 'x:schufa', telekom: 'x:telekom', reinigung: 'x:reinigung', prosegur: 'x:prosegur', karten: 'x:karten', branchenbuch: 'x:branchenbuch', edb: 'x:edb', ihk: 'x:ihk', werbung: 'x:werbung', makler: 'x:makler', pruefer: 'x:pruefer', it: 'x:bankos', ionos: 'x:ionos', wettbewerb: 'x:wettbewerb', vznrw: 'x:vznrw' };
 function zaehlen(S, art, n) { const e = E(S); e.monatZaehler[art] = (e.monatZaehler[art] || 0) + n; }
 
 function rechnung(S, von, { betrag, text, positionen, fehlerArt = null, soll = null, faelligTage = 14, still }) {

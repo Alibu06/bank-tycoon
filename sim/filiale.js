@@ -25,7 +25,7 @@ const offen = z => { const m = K.minDesTages(z); return K.istDiensttag(z) && OEF
 // ---------- Tagesplanung: wie viele kommen heute und warum
 function tagPlanen(S, heute) {
   const r = C.R(S); const ph = S.phase || 0;
-  const ruf = S.markt.ruf || 20; const n = Math.max(1, Math.round((1.4 + ruf / 30 + (S.markt.werbung || 0) * 0.6) * (0.7 + r() * 0.6)));
+  const ruf = S.markt.ruf || 20; const n = Math.max(1, Math.round((1.4 + ruf / 30 + (S.markt.werbung || 0) * 0.6 + (S.markt.web || 0)) * (0.7 + r() * 0.6)));
   const typen = [['konto', 3 * Math.exp(M.vorsprung(S, 'giro') * 1.2)], ['anlage', 2.2 * Math.exp(Math.max(M.vorsprung(S, 'tagesgeld'), M.vorsprung(S, 'festgeld12')) * 1.6)], ['kredit', 2.5 * Math.exp(M.vorsprung(S, 'raten') * 1.4)], ['baufi', 0.6 * Math.exp(M.vorsprung(S, 'baufi') * 3)], ['firma', 0.7 * Math.exp(M.vorsprung(S, 'firma') * 1.3)]];
   const kunden = S.buerger.filter(p => p.kunde && p.typ === 'privat' && require('./bank.js').giroVon(S, p.id));
   if (kunden.length && !(ph >= 1 && S.team && S.team.service)) typen.push(['service', Math.min(4, kunden.length / 6)]); // Service-Anliegen übernimmt sonst das Team (personal.js)
@@ -46,7 +46,9 @@ function ankunft(S, typ, o = {}) {
   const v = { id: C.nid(S), bid: p.id, typ, sub, z: S.zeit, status: 'wartet', geduld: r.int(12, 35), dialog: [], fakten: {}, uebergeben: [], fragen: [], stimmung: 60 + r.int(-15, 15), wunsch: {} };
   bauen(S, v, p, r);
   f.liste.push(v); f.warte.push(v.id); if (f.liste.length > 400) f.liste.splice(0, f.liste.length - 400);
-  C.toast(S, 'filiale', 'Kundin/Kunde in der Filiale', `${p.typ === 'firma' ? p.firma : (p.g === 'w' ? 'Eine Frau' : 'Ein Mann') + ', ca. ' + Math.round(p.alter / 5) * 5 + ' Jahre'} wartet am Beratungsplatz.`, { besuch: v.id });
+  // Jemand betritt die Filiale: Uhr sofort auf Echtzeit, damit niemand beim Vorspulen wegläuft
+  const echtzeitGesetzt = S.tempo > 1 / 60 + 1e-9; if (echtzeitGesetzt) S.tempo = 1 / 60;
+  C.toast(S, 'filiale', 'Kundin/Kunde in der Filiale', `${p.typ === 'firma' ? p.firma : (p.g === 'w' ? 'Eine Frau' : 'Ein Mann') + ', ca. ' + Math.round(p.alter / 5) * 5 + ' Jahre'} wartet am Beratungsplatz.${echtzeitGesetzt ? ' Die Uhr läuft jetzt in Echtzeit.' : ''}`, { besuch: v.id });
   return v;
 }
 
