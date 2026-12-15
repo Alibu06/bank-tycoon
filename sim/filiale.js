@@ -135,6 +135,14 @@ function floskel(S, v, text) {
   if (HALLO_RE.test(t)) return { text: 'Hallo.' };
   return null;
 }
+// Aussage des Beraters ohne Frage (z. B. „Die IBAN Ihres Festgeldkontos lautet …“): passend quittieren statt „nichts sagen“
+function neutral(S, v, text) {
+  const t = String(text || ''); const r = C.R(S);
+  if (/\bDE\d{2}[\s\d]{10,}/i.test(t) || /iban|kontonummer/i.test(t)) return v.typ === 'anlage' ? 'Danke, ich schreibe sie mir auf. Dann überweise ich das Geld in den nächsten Tagen dorthin.' : 'Danke, die schreibe ich mir auf.';
+  if (/zins|prozent|%/i.test(t)) return r.pick(['Gut, das klingt ordentlich.', 'Verstehe. Das passt für mich.']);
+  if (/post|brief|zugeschickt|zusenden|per mail/i.test(t)) return r.pick(['Gut, dann warte ich auf die Post.', 'Prima, danke.']);
+  return r.pick(['Alles klar.', 'Gut, danke.', 'In Ordnung.', 'Verstehe.']);
+}
 function kurzantwort(S, v, text) {
   const t = String(text || '').trim(); if (t.length > 90) return null;
   const ja = JA_RE.test(t), nein = NEIN_RE.test(t); const o = v.offen;
@@ -400,7 +408,7 @@ function fragen(S, { frage, text }) {
   if (text && !keysMitFakt.length) { const g = kurzantwort(S, v, text); if (g) { v.dialog.push({ von: 'MIL', text }, { von: v.bid, text: g, vorgabe: g, keys: [] }); return { ok: true, eintrag: v.dialog.length - 1, ki: true }; } }
   v.dialog.push({ von: 'MIL', text: text || FRAGEN[frage] });
   const ant = []; for (const k of keys) { const f = v.fakten[k]; if (f) { f.bekannt = true; ant.push(f.text); v.fragen.push(k); if (k === 'person' && !v.uebergeben.includes('ausweis')) uebergeben(S, v, ['ausweis']); } }
-  const e = { von: v.bid, text: ant.length ? ant.join(' ') : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : /\?\s*$/.test(text || '') ? 'Wie meinen Sie das?' : C.R(S).pick(['Alles klar.', 'Gut, danke.', 'In Ordnung.']), keys, ki: !ant.length };
+  const e = { von: v.bid, text: ant.length ? ant.join(' ') : !/\?\s*$/.test(text || '') && !keys.some(k => v.fakten[k]) ? neutral(S, v, text) : keys.length ? 'Dazu kann ich Ihnen nichts sagen.' : /\?\s*$/.test(text || '') ? 'Wie meinen Sie das?' : neutral(S, v, text), keys, ki: !ant.length };
   v.dialog.push(e);
   return { ok: true, eintrag: v.dialog.length - 1, ki: !!text };
 }

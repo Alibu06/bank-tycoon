@@ -140,3 +140,10 @@ test('„Brauchen Sie eine Girocard?“ wird als Kartenangebot verstanden', () =
   A.aktion(S, 'filiale_fragen', { text: 'Brauchen Sie eine Girocard?' });
   assert.ok(!/nichts sagen|Wie meinen/.test(v.dialog[v.dialog.length - 1].text), v.dialog[v.dialog.length - 1].text);
 });
+
+test('Mitteilung der IBAN wird quittiert, nicht mit „nichts sagen“', () => {
+  const S = G.neuesSpiel(5); S.pause = false; S.zeit = K.tagBeginn(S.zeit) + 9 * 60 + 30;
+  const v = FI.ankunft(S, 'anlage'); A.aktion(S, 'filiale_ansprechen', { id: v.id });
+  A.aktion(S, 'filiale_fragen', { text: 'Die IBAN Ihres Festgeldkontos lautet: DE19 3707 1200 0001 0000 21' });
+  assert.ok(/überweise/.test(v.dialog[v.dialog.length - 1].text), v.dialog[v.dialog.length - 1].text);
+});
