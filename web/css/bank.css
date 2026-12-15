@@ -66,7 +66,7 @@
 .ac{display:flex;flex-direction:column;height:100%;background:#f0f0f0;font:13px "Segoe UI",sans-serif;color:#222}
 .ac-top{display:flex;align-items:center;gap:4px;height:40px;padding:0 10px;background:#fff;border-bottom:1px solid #ddd}.ac-top span{padding:5px 10px;border-radius:4px;cursor:pointer}.ac-top span:hover{background:#eee}.ac-top .on{background:#e8e8e8;font-weight:600}
 .ac-tabs{display:flex;gap:2px;background:#e9e9e9;padding:4px 8px 0;overflow:auto}.ac-tabs span{background:#dcdcdc;padding:5px 12px;border-radius:5px 5px 0 0;font-size:12px;white-space:nowrap;cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis}.ac-tabs .on{background:#fff}
-.ac-body{flex:1;display:flex;min-height:0}.ac-view{flex:1;overflow:auto;padding:24px;display:flex;justify-content:center}
+.ac-body{flex:1;display:flex;min-height:0}.ac-view{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;align-items:center;gap:18px}.ac-view>.ac-seite{height:auto}.ac-seite .eur{white-space:nowrap}
 .ac-seite{width:620px;min-height:820px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:44px 52px;font:12.5px/1.45 Arial,sans-serif;color:#111;position:relative;flex:none}
 .ac-seite.scan{background:#fbfaf6;filter:contrast(.97)}
 .ac-seite table{border-collapse:collapse;width:100%}.ac-seite td,.ac-seite th{padding:3px 5px;font-size:12px}.ac-seite th{text-align:left;border-bottom:1px solid #444}.ac-seite .r{text-align:right}.ac-seite .lin td{border-top:1px solid #444}

@@ -28,9 +28,13 @@ function gehalt(b) {
   <div style="position:absolute;bottom:30px;left:52px;right:52px;color:#777;font-size:10.5px;border-top:1px solid #ccc;padding-top:6px">Die Abrechnung wurde maschinell erstellt und ist ohne Unterschrift gültig.</div></div>`;
 }
 function auszug(b) {
-  const i = b.inhalt;
-  return `<div class="ac-seite"><div style="display:flex;justify-content:space-between"><b style="font-size:15px">${esc(i.bank)}</b><span>Kontoauszug</span></div><div style="margin:14px 0">${esc(i.inhaber)}<br>IBAN ${esc(i.iban)}</div>
-  <table><tr><th>Datum</th><th>Buchungstext</th><th class="r">Betrag</th><th class="r">Saldo</th></tr>${i.zeilen.map(z => `<tr><td>${z[0]}</td><td>${esc(z[1])}</td><td class="r" style="color:${z[2] < 0 ? '#b00' : '#060'}">${eur(z[2])}</td><td class="r">${eur(z[3])}</td></tr>`).join('')}</table></div>`;
+  const i = b.inhalt; const N = 24; const seiten = []; for (let x = 0; x < i.zeilen.length || !seiten.length; x += N) seiten.push(i.zeilen.slice(x, x + N));
+  const zeile = z => `<tr><td style="white-space:nowrap">${z[0]}</td><td>${esc(z[1])}</td><td class="r eur" style="color:${z[2] < 0 ? '#b00' : '#060'}">${eur(z[2])}</td><td class="r eur">${eur(z[3])}</td></tr>`;
+  return seiten.map((l, n) => {
+    const vor = n ? seiten[n - 1][seiten[n - 1].length - 1] : null;
+    return `<div class="ac-seite"><div style="display:flex;justify-content:space-between"><b style="font-size:15px">${esc(i.bank)}</b><span>Kontoauszug · Seite ${n + 1} von ${seiten.length}</span></div>${n ? `<div style="margin:10px 0;color:#555">IBAN ${esc(i.iban)}</div>` : `<div style="margin:14px 0">${esc(i.inhaber)}<br>IBAN ${esc(i.iban)}</div>`}
+  <table><tr><th>Datum</th><th>Buchungstext</th><th class="r">Betrag</th><th class="r">Saldo</th></tr>${vor ? `<tr><td></td><td style="color:#555">Übertrag</td><td></td><td class="r eur">${eur(vor[3])}</td></tr>` : ''}${l.map(zeile).join('')}</table>${n < seiten.length - 1 ? '<div style="text-align:right;color:#555;margin-top:10px;font-size:11px">Fortsetzung auf der nächsten Seite</div>' : ''}</div>`;
+  }).join('');
 }
 function expose(b) {
   const i = b.inhalt;
